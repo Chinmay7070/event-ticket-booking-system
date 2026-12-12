@@ -219,3 +219,42 @@ describe('login', () => {
     await expect(service.login(credentials)).rejects.toThrow('connection lost');
   });
 });
+
+describe('getCurrentUser', () => {
+  it('returns the public user loaded from the repository', async () => {
+    const { users, service } = setup();
+    const stored = users.seed({ email: 'asha@example.com', name: 'Asha Rao', role: 'ADMIN' });
+
+    const user = await service.getCurrentUser(stored.id);
+
+    expect(user).toEqual({
+      id: stored.id,
+      name: 'Asha Rao',
+      email: 'asha@example.com',
+      role: 'ADMIN',
+    });
+    expect(user).not.toHaveProperty('passwordHash');
+  });
+
+  it('reads the role from the database, not from the token', async () => {
+    const { users, service } = setup();
+    const stored = users.seed({ email: 'asha@example.com', role: 'USER' });
+
+    // The user is promoted after the token was issued; /me shows the current role.
+    stored.role = 'ADMIN';
+
+    await expect(service.getCurrentUser(stored.id)).resolves.toMatchObject({ role: 'ADMIN' });
+  });
+
+  it('answers 401 when the user no longer exists, like any other bad token', async () => {
+    const { service } = setup();
+
+    const error = await appErrorFrom(
+      service.getCurrentUser('5f1c2f9e-3a77-4a52-9d1e-0c2b7a1d9e11'),
+    );
+
+    expect(error.statusCode).toBe(401);
+    expect(error.code).toBe('INVALID_TOKEN');
+    expect(error.message).toBe('Invalid or expired token');
+  });
+});
