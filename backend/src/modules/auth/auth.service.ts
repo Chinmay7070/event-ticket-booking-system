@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AppError } from '../../shared/errors/app-error.js';
+import { emailTaken, invalidCredentials, invalidToken } from './auth.errors.js';
 import type { Role } from './auth.types.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
 import type { PasswordHasher } from './password-hasher.js';
@@ -37,13 +37,6 @@ export interface AuthServiceDependencies {
 function toPublicUser(user: UserRecord): PublicUser {
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
-
-/** One message for a wrong email and a wrong password, so neither can be told apart. */
-const invalidCredentials = () =>
-  AppError.unauthorized('Invalid email or password', { code: 'INVALID_CREDENTIALS' });
-
-const emailTaken = () =>
-  AppError.conflict('An account with this email already exists', { code: 'EMAIL_TAKEN' });
 
 /**
  * Registration, login and "who am I" rules. Everything it needs comes in
@@ -101,7 +94,7 @@ export function createAuthService({ users, hasher, tokens }: AuthServiceDependen
       const user = await users.findById(userId);
       if (!user) {
         // The token was valid but its account is gone. Same answer as any bad token.
-        throw AppError.unauthorized('Invalid or expired token', { code: 'INVALID_TOKEN' });
+        throw invalidToken();
       }
       return toPublicUser(user);
     },

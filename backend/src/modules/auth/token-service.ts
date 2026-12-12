@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { AppError } from '../../shared/errors/app-error.js';
+import { invalidToken } from './auth.errors.js';
 import { ROLES } from './auth.types.js';
 import type { Role } from './auth.types.js';
 
@@ -65,19 +65,16 @@ export function createTokenService({ secret, expiresIn }: TokenServiceSettings):
     },
 
     verify(token) {
-      const invalid = () =>
-        AppError.unauthorized('Invalid or expired token', { code: 'INVALID_TOKEN' });
-
       let claims: string | jwt.JwtPayload;
       try {
         claims = jwt.verify(token, secret, { algorithms: [ALGORITHM] });
       } catch {
-        throw invalid();
+        throw invalidToken();
       }
 
       const parsed = payloadSchema.safeParse(claims);
       if (!parsed.success) {
-        throw invalid();
+        throw invalidToken();
       }
       return { sub: parsed.data.sub, role: parsed.data.role };
     },
