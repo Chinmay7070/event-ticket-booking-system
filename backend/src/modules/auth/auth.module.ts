@@ -1,5 +1,6 @@
 import type { RequestHandler, Router } from 'express';
 import { createAuthenticate } from '../../middleware/authenticate.js';
+import { createAuthRateLimiter } from '../../middleware/rate-limit.js';
 import type { AppConfig } from '../../config/env.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthRouter } from './auth.routes.js';
@@ -27,7 +28,11 @@ export function createAuthModule(config: AppConfig, users: UserRepository): Auth
   const authenticate = createAuthenticate(tokens);
 
   return {
-    router: createAuthRouter({ controller: createAuthController(service), authenticate }),
+    router: createAuthRouter({
+      controller: createAuthController(service),
+      authenticate,
+      rateLimiter: createAuthRateLimiter(config),
+    }),
     authenticate,
   };
 }

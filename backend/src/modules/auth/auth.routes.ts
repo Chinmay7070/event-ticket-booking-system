@@ -8,14 +8,21 @@ export interface AuthRouterDependencies {
   controller: AuthController;
   /** Protects the routes that need a signed-in user. */
   authenticate: RequestHandler;
+  /** Slows down password guessing. Applied to register and login only. */
+  rateLimiter: RequestHandler;
 }
 
 /** Routes mounted at /api/auth. */
-export function createAuthRouter({ controller, authenticate }: AuthRouterDependencies): Router {
+export function createAuthRouter({
+  controller,
+  authenticate,
+  rateLimiter,
+}: AuthRouterDependencies): Router {
   const router = Router();
 
-  router.post('/register', validate(registerSchema), controller.register);
-  router.post('/login', validate(loginSchema), controller.login);
+  // The limiter runs first, so invalid requests count against the limit too.
+  router.post('/register', rateLimiter, validate(registerSchema), controller.register);
+  router.post('/login', rateLimiter, validate(loginSchema), controller.login);
   router.get('/me', authenticate, controller.me);
 
   return router;
