@@ -8,6 +8,7 @@ const url =
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
+  // Prisma 7 no longer runs the seed after migrate; `prisma db seed` calls this command.
+  migrations: { path: 'prisma/migrations', seed: 'tsx prisma/seed.ts' },
   datasource: { url: url ?? '' },
 });
