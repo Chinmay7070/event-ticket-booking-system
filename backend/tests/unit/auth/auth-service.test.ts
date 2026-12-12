@@ -106,3 +106,116 @@ describe('register', () => {
     await expect(service.register(registration)).rejects.toThrow('connection lost');
   });
 });
+
+describe('login', () => {
+  const credentials = { email: 'asha@example.com', password: 'pass-word-123' };
+
+  /** A service whose repository already holds a user that can log in with `credentials`. */
+  function setupWithUser(role: 'USER' | 'ADMIN' = 'USER') {
+    const context = setup();
+    const user = context.users.seed({
+      email: credentials.email,
+      name: 'Asha Rao',
+      passwordHash: `hashed:${credentials.password}`,
+      role,
+    });
+    return { ...context, user };
+  }
+
+  it('returns a token and the public user for the right credentials', async () => {
+    const { service, user } = setupWithUser();
+
+    const result = await service.login(credentials);
+
+    expect(result).toEqual({
+      token: `token:${user.id}:USER`,
+      user: { id: user.id, name: 'Asha Rao', email: credentials.email, role: 'USER' },
+    });
+    expect(JSON.stringify(result)).not.toContain('hashed:');
+    expect(JSON.stringify(result)).not.toContain('passwordHash');
+  });
+
+  it('puts the stored role in the token, so an admin gets an admin token', async () => {
+    const { service, tokens, user } = setupWithUser('ADMIN');
+
+    const result = await service.login(credentials);
+
+    expect(result.user.role).toBe('ADMIN');
+    expect(tokens.sign).toHaveBeenCalledWith({ sub: user.id, role: 'ADMIN' });
+  });
+
+  it('answers 401 "Invalid email or password" for an unknown email', async () => {
+    const { service } = setup();
+
+    const error = await appErrorFrom(service.login(credentials));
+
+    expect(error.statusCode).toBe(401);
+    expect(error.code).toBe('INVALID_CREDENTIALS');
+    expect(error.message).toBe('Invalid email or password');
+  });
+
+  it('answers 401 with the same message for a wrong password', async () => {
+    const { service } = setupWithUser();
+
+    const error = await appErrorFrom(service.login({ ...credentials, password: 'wrong-password' }));
+
+    expect(error.statusCode).toBe(401);
+    expect(error.code).toBe('INVALID_CREDENTIALS');
+    expect(error.message).toBe('Invalid email or password');
+  });
+
+  it('gives a wrong email and a wrong password exactly the same error', async () => {
+    const { service } = setupWithUser();
+
+    const wrongEmail = await appErrorFrom(
+      service.login({ ...credentials, email: 'someone.else@example.com' }),
+    );
+    const wrongPassword = await appErrorFrom(
+      service.login({ ...credentials, password: 'wrong-password' }),
+    );
+
+    expect({ ...wrongEmail, message: wrongEmail.message }).toEqual({
+      ...wrongPassword,
+      message: wrongPassword.message,
+    });
+  });
+
+  it('compares the password against the stored hash of a known user, exactly once', async () => {
+    const { service, hasher, user } = setupWithUser();
+
+    await service.login(credentials);
+
+    expect(hasher.compare).toHaveBeenCalledTimes(1);
+    expect(hasher.compare).toHaveBeenCalledWith(credentials.password, user.passwordHash);
+  });
+
+  it('still runs one bcrypt compare for an unknown email, so timing does not reveal it', async () => {
+    const { service, hasher } = setup();
+
+    await appErrorFrom(service.login(credentials));
+
+    expect(hasher.compare).toHaveBeenCalledTimes(1);
+    // The compare used a real hash made by the hasher (the precomputed dummy), not nothing.
+    const [firstHashed] = vi.mocked(hasher.hash).mock.results;
+    const dummyHash = await firstHashed?.value;
+    expect(typeof dummyHash).toBe('string');
+    expect(hasher.compare).toHaveBeenCalledWith(credentials.password, dummyHash);
+  });
+
+  it('precomputes the dummy hash once, not on every failed login', async () => {
+    const { service, hasher } = setup();
+
+    await appErrorFrom(service.login(credentials));
+    await appErrorFrom(service.login(credentials));
+
+    expect(hasher.hash).toHaveBeenCalledTimes(1);
+    expect(hasher.compare).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets unexpected repository errors through', async () => {
+    const { service, users } = setup();
+    vi.mocked(users.findByEmail).mockRejectedValueOnce(new Error('connection lost'));
+
+    await expect(service.login(credentials)).rejects.toThrow('connection lost');
+  });
+});
