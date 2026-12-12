@@ -34,6 +34,13 @@ Do not add a pre-commit hook that runs tests, because red commits are supposed t
 - Services hold the business rules. They receive their dependencies (repositories, clock, hasher, token signer) through
   constructors or factory functions, so unit tests can pass fakes.
 - **Only repositories talk to Prisma.** Nothing else imports the Prisma client.
+  The exceptions are the seed (`src/shared/database/seed.ts`) and test helpers/builders, which are not request-handling code.
+- Get the client with `getPrisma()` from `src/shared/database/prisma.ts` (one shared instance). The generated client
+  in `src/generated/prisma` is git-ignored: run `npm run db:generate` after changing `schema.prisma`
+  (Prisma 7 does not generate after `migrate dev`).
+- Money is integer paise (`*Paise` fields). Never use floats for prices.
+- Schema changes: write the failing test first, then change `schema.prisma`, create the migration with
+  `npm run db:migrate -- --create-only --name <name>`, add any CHECK constraints by hand in the SQL, then apply it.
 - Shared code: `src/config` (env), `src/middleware`, `src/shared/{errors,logger,utils}`.
 - `src/app.ts` exports `createApp()` and never calls `listen()`. `src/server.ts` starts the server.
 - Tests: `backend/tests/unit` (services with fakes), `backend/tests/integration` (HTTP via Supertest + real test DB),
@@ -79,4 +86,8 @@ Do not add a pre-commit hook that runs tests, because red commits are supposed t
 ## Useful commands (from `backend/`)
 
 `npm run dev` · `npm run build` · `npm start` · `npm test` · `npm run test:watch` · `npm run test:coverage` ·
-`npm run lint` · `npm run format`
+`npm run lint` · `npm run format` · `npm run db:generate` · `npm run db:migrate` · `npm run db:deploy` ·
+`npm run db:seed` · `npm run db:reset`
+
+Prisma refuses to run `migrate reset` for an AI agent without the user's explicit consent. Never set
+`PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` yourself; ask the user to run `npm run db:reset` instead.
