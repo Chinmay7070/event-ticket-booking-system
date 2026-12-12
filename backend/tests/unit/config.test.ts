@@ -8,7 +8,7 @@ const validEnv = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/dev',
   JWT_SECRET: 'a-test-secret-that-is-at-least-32-characters-long',
   JWT_EXPIRES_IN: '1h',
-  BCRYPT_COST: '12',
+  BCRYPT_SALT_ROUNDS: '12',
   CORS_ORIGINS: 'http://localhost:5173, https://app.example.com',
   AUTH_RATE_LIMIT_MAX: '10',
   AUTH_RATE_LIMIT_WINDOW_MS: '900000',
@@ -25,7 +25,7 @@ describe('parseEnv', () => {
       databaseUrl: validEnv.DATABASE_URL,
       jwtSecret: validEnv.JWT_SECRET,
       jwtExpiresIn: '1h',
-      bcryptCost: 12,
+      bcryptSaltRounds: 12,
       authRateLimitMax: 10,
       authRateLimitWindowMs: 900000,
     });
@@ -38,15 +38,15 @@ describe('parseEnv', () => {
   });
 
   it('applies defaults for optional variables', () => {
-    const { PORT, LOG_LEVEL, JWT_EXPIRES_IN, BCRYPT_COST, ...rest } = validEnv;
-    void [PORT, LOG_LEVEL, JWT_EXPIRES_IN, BCRYPT_COST];
+    const { PORT, LOG_LEVEL, JWT_EXPIRES_IN, BCRYPT_SALT_ROUNDS, ...rest } = validEnv;
+    void [PORT, LOG_LEVEL, JWT_EXPIRES_IN, BCRYPT_SALT_ROUNDS];
 
     const config = parseEnv(rest);
 
     expect(config.port).toBe(4000);
     expect(config.logLevel).toBe('info');
     expect(config.jwtExpiresIn).toBe('1h');
-    expect(config.bcryptCost).toBe(12);
+    expect(config.bcryptSaltRounds).toBe(12);
   });
 
   it('fails fast when a required variable is missing', () => {
@@ -61,7 +61,7 @@ describe('parseEnv', () => {
   });
 
   it('rejects an out-of-range bcrypt cost', () => {
-    expect(() => parseEnv({ ...validEnv, BCRYPT_COST: '99' })).toThrow(/BCRYPT_COST/);
+    expect(() => parseEnv({ ...validEnv, BCRYPT_SALT_ROUNDS: '99' })).toThrow(/BCRYPT_SALT_ROUNDS/);
   });
 
   it('rejects an empty CORS allowlist', () => {
