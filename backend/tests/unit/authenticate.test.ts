@@ -11,13 +11,14 @@ const userId = '5f1c2f9e-3a77-4a52-9d1e-0c2b7a1d9e11';
 /** Runs the middleware against a fake request and returns what it did. */
 function run(authenticate: ReturnType<typeof createAuthenticate>, authorization?: string) {
   const req = { headers: authorization === undefined ? {} : { authorization } } as Request;
-  const next = vi.fn<NextFunction>();
-  authenticate(req, {} as Response, next);
+  // NextFunction is overloaded, so the mock is typed by what the middleware passes.
+  const next = vi.fn<(error?: unknown) => void>();
+  authenticate(req, {} as Response, next as NextFunction);
   return { req, next };
 }
 
 /** The AppError the middleware passed to next(), failing the test if there was none. */
-function errorPassedTo(next: ReturnType<typeof vi.fn<NextFunction>>): AppError {
+function errorPassedTo(next: ReturnType<typeof vi.fn<(error?: unknown) => void>>): AppError {
   expect(next).toHaveBeenCalledTimes(1);
   const [error] = next.mock.calls[0] ?? [];
   expect(error).toBeInstanceOf(AppError);
