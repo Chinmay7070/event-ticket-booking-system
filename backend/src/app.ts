@@ -1,19 +1,44 @@
+import cors from 'cors';
 import express from 'express';
 import type { Express } from 'express';
+import helmet from 'helmet';
+import { getConfig } from './config/env.js';
+import type { AppConfig } from './config/env.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import type { ErrorLogger } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
+import { createLogger } from './shared/logger/logger.js';
+
+/** Largest JSON body the API accepts. Event and booking payloads are tiny. */
+const JSON_BODY_LIMIT = '100kb';
 
 export interface AppDependencies {
+  config?: AppConfig;
   logger?: ErrorLogger;
 }
 
 /**
  * Builds the Express application without starting a listener, so tests can
  * import it and talk to it through Supertest. src/server.ts starts the server.
+ * Dependencies are injectable so tests can pass their own config and logger.
  */
-export function createApp({ logger = console }: AppDependencies = {}): Express {
+export function createApp(dependencies: AppDependencies = {}): Express {
+  const config = dependencies.config ?? getConfig();
+  const logger = dependencies.logger ?? createLogger({ level: config.logLevel });
+
   const app = express();
+
+  app.use(helmet());
+  // Only origins on the allowlist get CORS headers; others are left to the
+  // browser to block. The token travels in a header, so no cookies are allowed.
+  app.use(
+    cors({
+      origin: config.corsOrigins,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    }),
+  );
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });

@@ -17,6 +17,13 @@ function toBody(code: string, message: string, details?: unknown): ErrorBody {
   return { error: details === undefined ? { code, message } : { code, message, details } };
 }
 
+function getBodyParserErrorType(err: unknown): string | undefined {
+  if (typeof err === 'object' && err !== null && 'type' in err && typeof err.type === 'string') {
+    return err.type;
+  }
+  return undefined;
+}
+
 /**
  * Central error handler, registered after all routes.
  * - AppError: sent as-is, because its message is meant for the client.
@@ -34,6 +41,18 @@ export function createErrorHandler(logger: ErrorLogger): ErrorRequestHandler {
 
     if (err instanceof AppError) {
       res.status(err.statusCode).json(toBody(err.code, err.message, err.details));
+      return;
+    }
+
+    // Errors raised by express.json() carry a `type` instead of being AppErrors.
+    // Their own messages can echo the request body, so fixed text is sent.
+    const bodyParserType = getBodyParserErrorType(err);
+    if (bodyParserType === 'entity.too.large') {
+      res.status(413).json(toBody('PAYLOAD_TOO_LARGE', 'Request body is too large'));
+      return;
+    }
+    if (bodyParserType === 'entity.parse.failed') {
+      res.status(400).json(toBody('INVALID_JSON', 'Request body is not valid JSON'));
       return;
     }
 
