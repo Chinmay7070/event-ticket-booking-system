@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Environment files: never commit real ones, only the documented example
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+build/
+
+# Test and coverage output
+coverage/
+.nyc_output/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Generated Prisma client
+backend/src/generated/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local tooling state
+.claude/

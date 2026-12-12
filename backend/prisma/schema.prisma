@@ -1,0 +1,10 @@
+// Prisma schema. Models are added feature by feature, each driven by a failing test.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
