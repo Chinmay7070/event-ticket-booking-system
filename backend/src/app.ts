@@ -7,6 +7,10 @@ import type { AppConfig } from './config/env.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import type { ErrorLogger } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
+import { createAuthModule } from './modules/auth/auth.module.js';
+import { createUserRepository } from './modules/auth/user.repository.js';
+import type { UserRepository } from './modules/auth/user.repository.js';
+import { getPrisma } from './shared/database/prisma.js';
 import { createLogger } from './shared/logger/logger.js';
 
 /** Largest JSON body the API accepts. Event and booking payloads are tiny. */
@@ -15,6 +19,8 @@ const JSON_BODY_LIMIT = '100kb';
 export interface AppDependencies {
   config?: AppConfig;
   logger?: ErrorLogger;
+  /** Defaults to the Prisma repository. Tests can pass a fake. */
+  userRepository?: UserRepository;
 }
 
 /**
@@ -43,6 +49,12 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
+
+  const auth = createAuthModule(
+    config,
+    dependencies.userRepository ?? createUserRepository(getPrisma()),
+  );
+  app.use('/api/auth', auth.router);
 
   // Order matters: unknown routes first, then the central error handler last.
   app.use(notFoundHandler);
