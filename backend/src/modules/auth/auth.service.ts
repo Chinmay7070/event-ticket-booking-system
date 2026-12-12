@@ -23,6 +23,8 @@ export interface AuthResult {
 export interface AuthService {
   register(input: RegisterInput): Promise<AuthResult>;
   login(input: LoginInput): Promise<AuthResult>;
+  /** The user behind a verified token, loaded fresh from storage. */
+  getCurrentUser(userId: string): Promise<PublicUser>;
 }
 
 export interface AuthServiceDependencies {
@@ -93,6 +95,15 @@ export function createAuthService({ users, hasher, tokens }: AuthServiceDependen
       }
 
       return { token: issueToken(user), user: toPublicUser(user) };
+    },
+
+    async getCurrentUser(userId) {
+      const user = await users.findById(userId);
+      if (!user) {
+        // The token was valid but its account is gone. Same answer as any bad token.
+        throw AppError.unauthorized('Invalid or expired token', { code: 'INVALID_TOKEN' });
+      }
+      return toPublicUser(user);
     },
   };
 }
