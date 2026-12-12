@@ -10,7 +10,7 @@ export function buildTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     testDatabaseUrl: undefined,
     jwtSecret: 'test-only-secret-not-used-anywhere-else-0123456789',
     jwtExpiresIn: '1h',
-    bcryptCost: 4,
+    bcryptSaltRounds: 4,
     corsOrigins: ['http://localhost:5173'],
     authRateLimitMax: 1000,
     authRateLimitWindowMs: 900_000,

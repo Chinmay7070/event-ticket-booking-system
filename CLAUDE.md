@@ -44,7 +44,7 @@ Do not add a pre-commit hook that runs tests, because red commits are supposed t
 
 ## Security basics
 
-- bcrypt cost comes from `BCRYPT_COST` (12 normally; a low value such as 4 in tests so the suite stays fast).
+- bcrypt cost comes from `BCRYPT_SALT_ROUNDS` (12 normally; a low value such as 4 in tests so the suite stays fast).
 - The JWT secret comes only from env. Never hard-code it or log it.
 - Never return password hashes in any response.
 - A wrong email and a wrong password get the **same generic message** at login.

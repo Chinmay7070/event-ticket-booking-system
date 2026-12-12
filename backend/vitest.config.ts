@@ -20,7 +20,7 @@ export default defineConfig({
       JWT_SECRET: 'test-only-secret-not-used-anywhere-else-0123456789',
       JWT_EXPIRES_IN: '1h',
       // Low cost keeps password hashing fast; production uses 12.
-      BCRYPT_COST: '4',
+      BCRYPT_SALT_ROUNDS: '4',
       CORS_ORIGINS: 'http://localhost:5173',
       AUTH_RATE_LIMIT_MAX: '1000',
       AUTH_RATE_LIMIT_WINDOW_MS: '900000',

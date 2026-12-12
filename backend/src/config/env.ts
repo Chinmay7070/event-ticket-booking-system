@@ -26,7 +26,7 @@ const envSchema = z.object({
     .string()
     .regex(/^\d+[smhd]$/, 'must look like 15m, 1h or 7d')
     .default('1h'),
-  BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+  BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
   CORS_ORIGINS: commaSeparatedList,
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900_000),
@@ -40,7 +40,7 @@ export interface AppConfig {
   testDatabaseUrl: string | undefined;
   jwtSecret: string;
   jwtExpiresIn: string;
-  bcryptCost: number;
+  bcryptSaltRounds: number;
   corsOrigins: string[];
   authRateLimitMax: number;
   authRateLimitWindowMs: number;
@@ -71,7 +71,7 @@ export function parseEnv(env: Record<string, string | undefined>): AppConfig {
     testDatabaseUrl: data.TEST_DATABASE_URL,
     jwtSecret: data.JWT_SECRET,
     jwtExpiresIn: data.JWT_EXPIRES_IN,
-    bcryptCost: data.BCRYPT_COST,
+    bcryptSaltRounds: data.BCRYPT_SALT_ROUNDS,
     corsOrigins: data.CORS_ORIGINS,
     authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
     authRateLimitWindowMs: data.AUTH_RATE_LIMIT_WINDOW_MS,
