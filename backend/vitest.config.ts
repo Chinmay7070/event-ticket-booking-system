@@ -1,16 +1,19 @@
 import { defineConfig } from 'vitest/config';
+import { resolveTestDatabaseUrl } from './tests/helpers/test-database-url.js';
 
 // Dummy, local-only values so tests never depend on a developer's .env file.
 // The integration tests talk to the separate Postgres test database
 // (see docker-compose.yml). No in-memory database is used anywhere.
-const testDatabaseUrl =
-  process.env.TEST_DATABASE_URL ??
-  'postgresql://ticket_user:ticket_password@localhost:5432/ticket_booking_test';
+const testDatabaseUrl = resolveTestDatabaseUrl();
 
 export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // Applies pending migrations to the test database once before the suite.
+    globalSetup: ['./tests/helpers/global-setup.ts'],
+    // Every integration test file shares one database, so files run one by one.
+    fileParallelism: false,
     env: {
       NODE_ENV: 'test',
       PORT: '4001',
