@@ -1,0 +1,69 @@
+import { AppError } from '../../shared/errors/app-error.js';
+import type { Role } from './auth.types.js';
+import type { RegisterInput } from './auth.schemas.js';
+import type { PasswordHasher } from './password-hasher.js';
+import type { TokenService } from './token-service.js';
+import { DuplicateEmailError } from './user.repository.js';
+import type { UserRecord, UserRepository } from './user.repository.js';
+
+/** A user as sent to clients. It has no password hash, by construction. */
+export interface PublicUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+}
+
+export interface AuthResult {
+  token: string;
+  user: PublicUser;
+}
+
+export interface AuthService {
+  register(input: RegisterInput): Promise<AuthResult>;
+}
+
+export interface AuthServiceDependencies {
+  users: UserRepository;
+  hasher: PasswordHasher;
+  tokens: TokenService;
+}
+
+/** Copies only the safe fields, so a new column can never leak by accident. */
+function toPublicUser(user: UserRecord): PublicUser {
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
+}
+
+const emailTaken = () =>
+  AppError.conflict('An account with this email already exists', { code: 'EMAIL_TAKEN' });
+
+/**
+ * Registration, login and "who am I" rules. Everything it needs comes in
+ * through the constructor, so unit tests can pass fakes.
+ */
+export function createAuthService({ users, hasher, tokens }: AuthServiceDependencies): AuthService {
+  const issueToken = (user: UserRecord) => tokens.sign({ sub: user.id, role: user.role });
+
+  return {
+    async register({ name, email, password }) {
+      if (await users.findByEmail(email)) {
+        throw emailTaken();
+      }
+
+      const passwordHash = await hasher.hash(password);
+      let user: UserRecord;
+      try {
+        // No role is passed: the database default (USER) is the only possible outcome.
+        user = await users.create({ name, email, passwordHash });
+      } catch (error) {
+        // Another request registered the same email between the check and the insert.
+        if (error instanceof DuplicateEmailError) {
+          throw emailTaken();
+        }
+        throw error;
+      }
+
+      return { token: issueToken(user), user: toPublicUser(user) };
+    },
+  };
+}
