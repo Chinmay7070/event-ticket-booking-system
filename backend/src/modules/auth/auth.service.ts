@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { AppError } from '../../shared/errors/app-error.js';
 import type { Role } from './auth.types.js';
-import type { RegisterInput } from './auth.schemas.js';
+import type { LoginInput, RegisterInput } from './auth.schemas.js';
 import type { PasswordHasher } from './password-hasher.js';
 import type { TokenService } from './token-service.js';
 import { DuplicateEmailError } from './user.repository.js';
@@ -21,6 +22,7 @@ export interface AuthResult {
 
 export interface AuthService {
   register(input: RegisterInput): Promise<AuthResult>;
+  login(input: LoginInput): Promise<AuthResult>;
 }
 
 export interface AuthServiceDependencies {
@@ -34,6 +36,10 @@ function toPublicUser(user: UserRecord): PublicUser {
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
+/** One message for a wrong email and a wrong password, so neither can be told apart. */
+const invalidCredentials = () =>
+  AppError.unauthorized('Invalid email or password', { code: 'INVALID_CREDENTIALS' });
+
 const emailTaken = () =>
   AppError.conflict('An account with this email already exists', { code: 'EMAIL_TAKEN' });
 
@@ -43,6 +49,14 @@ const emailTaken = () =>
  */
 export function createAuthService({ users, hasher, tokens }: AuthServiceDependencies): AuthService {
   const issueToken = (user: UserRecord) => tokens.sign({ sub: user.id, role: user.role });
+
+  // A real hash made with the configured cost, computed once up front. Login
+  // compares against it when the email is unknown, so that path costs as much
+  // time as a real check and response time does not reveal registered emails.
+  const dummyHash = hasher.hash(randomUUID());
+  // If hashing ever failed, login awaits (and reports) it; this only stops an
+  // unhandled-rejection crash while nobody is waiting yet.
+  dummyHash.catch(() => undefined);
 
   return {
     async register({ name, email, password }) {
@@ -61,6 +75,21 @@ export function createAuthService({ users, hasher, tokens }: AuthServiceDependen
           throw emailTaken();
         }
         throw error;
+      }
+
+      return { token: issueToken(user), user: toPublicUser(user) };
+    },
+
+    async login({ email, password }) {
+      const user = await users.findByEmail(email);
+
+      // Always run exactly one compare, whether or not the email exists.
+      const passwordMatches = await hasher.compare(
+        password,
+        user?.passwordHash ?? (await dummyHash),
+      );
+      if (!user || !passwordMatches) {
+        throw invalidCredentials();
       }
 
       return { token: issueToken(user), user: toPublicUser(user) };
