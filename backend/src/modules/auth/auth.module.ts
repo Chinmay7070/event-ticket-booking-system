@@ -24,9 +24,10 @@ export function createAuthModule(config: AppConfig, users: UserRepository): Auth
   const hasher = createPasswordHasher(config.bcryptSaltRounds);
   const tokens = createTokenService({ secret: config.jwtSecret, expiresIn: config.jwtExpiresIn });
   const service = createAuthService({ users, hasher, tokens });
+  const authenticate = createAuthenticate(tokens);
 
   return {
-    router: createAuthRouter(createAuthController(service)),
-    authenticate: createAuthenticate(tokens),
+    router: createAuthRouter({ controller: createAuthController(service), authenticate }),
+    authenticate,
   };
 }
