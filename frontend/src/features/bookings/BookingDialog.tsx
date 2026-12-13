@@ -1,10 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/toast-context';
 import { formatDateTime } from '../../lib/date-format';
 import { formatPaise } from '../../lib/money';
+import { plural } from '../../lib/plural';
+import { useRefreshData } from '../../lib/use-refresh-data';
 import { useAuth } from '../auth/auth-context';
 import type { TicketEvent } from '../events/types';
 
@@ -16,11 +18,9 @@ interface BookingDialogProps {
   onClose: () => void;
 }
 
-const plural = (count: number) => (count === 1 ? 'ticket' : 'tickets');
-
 export function BookingDialog({ event, onClose }: BookingDialogProps) {
   const { api } = useAuth();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshData();
   const showToast = useToast();
   const id = useId();
   // Text, so the field can be emptied while typing a new number.
@@ -35,11 +35,9 @@ export function BookingDialog({ event, onClose }: BookingDialogProps) {
     mutationFn: (quantity: number) =>
       api.post(`/api/events/${event.id}/book`, { tickets: quantity }),
     onSuccess: (_booking, quantity) =>
-      showToast(`Booked ${quantity} ${plural(quantity)} for ${event.name}`),
+      showToast(`Booked ${plural(quantity, 'ticket')} for ${event.name}`),
     // Success or failure, the seat counts on screen may be out of date now.
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['events'] });
-    },
+    onSettled: refresh,
   });
 
   function confirm(submit: FormEvent) {
@@ -49,7 +47,7 @@ export function BookingDialog({ event, onClose }: BookingDialogProps) {
     }
   }
 
-  const range = max < 1 ? 'No seats are left' : `Choose from 1 to ${max} ${plural(max)}`;
+  const range = max < 1 ? 'No seats are left' : `Choose from 1 to ${plural(max, 'ticket')}`;
 
   return (
     <Modal labelledBy={`${id}-title`} onClose={onClose}>

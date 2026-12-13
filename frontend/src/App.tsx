@@ -4,6 +4,7 @@ import { PlaceholderPage } from './components/PlaceholderPage';
 import { AdminRoute, ProtectedRoute } from './features/auth/guards';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
+import { BookingsPage } from './features/bookings/BookingsPage';
 import { DashboardPage } from './features/events/DashboardPage';
 
 /** The route table. The providers and the router are added by main.tsx. */
@@ -16,12 +17,7 @@ export function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route path="/" element={<DashboardPage />} />
-          <Route
-            path="/bookings"
-            element={
-              <PlaceholderPage title="My Bookings" note="Your tickets will be listed here soon." />
-            }
-          />
+          <Route path="/bookings" element={<BookingsPage />} />
           <Route element={<AdminRoute />}>
             <Route
               path="/admin"

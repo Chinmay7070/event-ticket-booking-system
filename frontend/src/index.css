@@ -40,6 +40,11 @@
     @apply border-line flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm;
   }
 
+  /* A cancelled booking. */
+  .ticket-muted {
+    @apply bg-stone-100 shadow-none;
+  }
+
   .ticket-body {
     @apply relative flex-1 px-5 pt-6 pb-5;
   }
