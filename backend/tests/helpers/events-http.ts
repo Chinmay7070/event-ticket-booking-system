@@ -5,12 +5,16 @@ import { createTokenService } from '../../src/modules/auth/token-service.js';
 const config = getConfig();
 const tokens = createTokenService({ secret: config.jwtSecret, expiresIn: config.jwtExpiresIn });
 
+/** An id that belongs to no user row. */
+const NOBODY = '5f1c2f9e-3a77-4a52-9d1e-0c2b7a1d9e11';
+
 /**
  * An Authorization header for a signed-in USER or ADMIN. authenticate() reads
- * the role from the token, so the events routes need no user row.
+ * the role from the token, so the events routes need no user row. Bookings do:
+ * pass the id of a real user.
  */
-export const bearer = (role: Role) =>
-  `Bearer ${tokens.sign({ sub: '5f1c2f9e-3a77-4a52-9d1e-0c2b7a1d9e11', role })}`;
+export const bearer = (role: Role, userId: string = NOBODY) =>
+  `Bearer ${tokens.sign({ sub: userId, role })}`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
