@@ -31,6 +31,14 @@ function setup() {
     })),
     search: vi.fn(async () => ({ events: [], total: 0 })),
     remove: vi.fn(async () => true),
+    addSeats: vi.fn(async (id: string, seats: number) => ({
+      ...input,
+      id,
+      seatsAvailable: input.seatsAvailable + seats,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })),
+    exists: vi.fn(async () => true),
     update: vi.fn(async (id: string, changes: Partial<CreateEventInput>) => ({
       ...input,
       ...changes,
@@ -168,6 +176,38 @@ describe('remove', () => {
     await expect(service.remove('event-1')).rejects.toMatchObject({
       statusCode: 409,
       code: 'EVENT_HAS_BOOKINGS',
+    });
+  });
+});
+
+describe('addSeats', () => {
+  it('adds the seats only if the event starts after now', async () => {
+    const { events, service } = setup();
+
+    const updated = await service.addSeats('event-1', 50);
+
+    expect(events.addSeats).toHaveBeenCalledWith('event-1', 50, NOW);
+    expect(updated.seatsAvailable).toBe(250);
+  });
+
+  it('answers 409 EVENT_ALREADY_STARTED when the event exists but has started', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.addSeats).mockResolvedValueOnce(null);
+
+    await expect(service.addSeats('event-1', 50)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EVENT_ALREADY_STARTED',
+    });
+  });
+
+  it('answers 404 EVENT_NOT_FOUND for an unknown id', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.addSeats).mockResolvedValueOnce(null);
+    vi.mocked(events.exists).mockResolvedValueOnce(false);
+
+    await expect(service.addSeats('missing', 50)).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'EVENT_NOT_FOUND',
     });
   });
 });

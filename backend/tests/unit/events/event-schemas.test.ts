@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addSeatsSchema,
   createEventSchema,
   eventIdParamsSchema,
   listEventsQuerySchema,
@@ -169,5 +170,20 @@ describe('eventIdParamsSchema', () => {
       eventIdParamsSchema.safeParse({ id: '5f1c2f9e-3a77-4a52-9d1e-0c2b7a1d9e11' }).success,
     ).toBe(true);
     expect(eventIdParamsSchema.safeParse({ id: '42' }).success).toBe(false);
+  });
+});
+
+describe('addSeatsSchema', () => {
+  it('accepts a whole number of seats from 1 to 10,000', () => {
+    const ok = (seats: unknown) => addSeatsSchema.safeParse({ seats }).success;
+
+    expect([ok(1), ok(10_000)]).toEqual([true, true]);
+    expect([ok(0), ok(10_001), ok(1.5), ok('5'), ok(undefined)]).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
