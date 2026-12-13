@@ -11,7 +11,7 @@ const app = createApp();
 
 /** One row per events endpoint. Bodies are valid, so only access control can refuse them. */
 const ENDPOINTS: {
-  method: 'get' | 'post';
+  method: 'get' | 'post' | 'put';
   path: (id: string) => string;
   body?: object;
   adminOnly: boolean;
@@ -37,6 +37,13 @@ const ENDPOINTS: {
       ticketPricePaise: 100,
       seatsAvailable: 10,
     },
+    adminOnly: true,
+  },
+  {
+    label: 'PUT /api/events/:id',
+    method: 'put',
+    path: (id) => `/api/events/${id}`,
+    body: { name: 'Renamed' },
     adminOnly: true,
   },
 ];

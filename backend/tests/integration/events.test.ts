@@ -5,6 +5,7 @@ import { getConfig } from '../../src/config/env.js';
 import type { Role } from '../../src/modules/auth/auth.types.js';
 import { createTokenService } from '../../src/modules/auth/token-service.js';
 import { disconnectPrisma, getPrisma } from '../../src/shared/database/prisma.js';
+import { bookingData, createEvent, createUser } from '../helpers/builders.js';
 import { resetDatabase } from '../helpers/database.js';
 
 const prisma = getPrisma();
@@ -85,5 +86,73 @@ describe('POST /api/events', () => {
       error: { code: 'EVENT_CODE_TAKEN', message: 'An event with this code already exists' },
     });
     await expect(prisma.event.count()).resolves.toBe(1);
+  });
+});
+
+const UNKNOWN_ID = '0b8f4f43-6f55-4c8e-9a57-2f4f0d9a1c11';
+
+const asAdmin = (method: 'put' | 'delete' | 'post', path: string) =>
+  request(app)[method](path).set('Authorization', bearer('ADMIN'));
+
+describe('PUT /api/events/:id', () => {
+  const update = (id: string, body: object) => asAdmin('put', `/api/events/${id}`).send(body);
+
+  it('changes only the fields sent and answers 200 with the event', async () => {
+    const event = await createEvent(prisma);
+
+    const response = await update(event.id, { name: 'Renamed', category: 'sports' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      id: event.id,
+      code: event.code,
+      name: 'Renamed',
+      category: 'SPORTS',
+      seatsAvailable: event.seatsAvailable,
+    });
+    const stored = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(stored.name).toBe('Renamed');
+    expect(stored.updatedAt.getTime()).toBeGreaterThan(event.updatedAt.getTime());
+  });
+
+  it('does not change what existing bookings paid when the price changes', async () => {
+    const event = await createEvent(prisma);
+    const user = await createUser(prisma);
+    const booking = await prisma.booking.create({ data: bookingData(user.id, event.id) });
+
+    const response = await update(event.id, { ticketPricePaise: 99_000 });
+
+    expect(response.status).toBe(200);
+    await expect(prisma.booking.findUnique({ where: { id: booking.id } })).resolves.toEqual(
+      booking,
+    );
+  });
+
+  it('answers 409 EVENT_CODE_TAKEN for the code of another event', async () => {
+    const other = await createEvent(prisma);
+    const event = await createEvent(prisma);
+
+    const response = await update(event.id, { code: other.code.toLowerCase() });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_CODE_TAKEN');
+  });
+
+  it('answers 404 for an unknown id', async () => {
+    const response = await update(UNKNOWN_ID, { name: 'Renamed' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
+
+  it('answers 400 for a malformed id or a body that tries to set seats', async () => {
+    const event = await createEvent(prisma);
+
+    const badId = await update('42', { name: 'Renamed' });
+    const seats = await update(event.id, { seatsAvailable: 1 });
+
+    expect(badId.status).toBe(400);
+    expect(seats.status).toBe(400);
+    expect(seats.body.error.details).toEqual([expect.objectContaining({ path: 'seatsAvailable' })]);
   });
 });
