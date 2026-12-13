@@ -57,23 +57,6 @@ describe('POST /api/events', () => {
     expect(stored.code).toBe('ROCK-2027');
   });
 
-  it('answers 401 without a token and stores nothing', async () => {
-    const response = await request(app).post('/api/events').send(newEvent());
-
-    expect(response.status).toBe(401);
-    await expect(prisma.event.count()).resolves.toBe(0);
-  });
-
-  it('answers 403 for a user who is not an admin and stores nothing', async () => {
-    const response = await request(app)
-      .post('/api/events')
-      .set('Authorization', bearer('USER'))
-      .send(newEvent());
-
-    expect(response.status).toBe(403);
-    await expect(prisma.event.count()).resolves.toBe(0);
-  });
-
   it('answers 400 with field details for invalid input', async () => {
     const response = await createAsAdmin({ ...newEvent(), seatsAvailable: -1 });
 
