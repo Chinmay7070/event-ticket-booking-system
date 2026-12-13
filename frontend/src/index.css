@@ -1,1 +1,54 @@
 @import 'tailwindcss';
+
+/* The "Marquee" look: warm paper, near-black ink and one coral accent. */
+@theme {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'DM Sans', ui-sans-serif, sans-serif;
+
+  --color-paper: #faf6ef;
+  --color-ink: #1c1917;
+  --color-muted: #57534e;
+  --color-line: #e7ded0;
+  /* 5:1 against white, so it is safe for text and for white text on top. */
+  --color-coral: #cc3a25;
+  --color-coral-dark: #a32b19;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-coral);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-coral hover:bg-coral-dark disabled:bg-line disabled:text-muted inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 font-bold text-white transition-colors disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply border-ink hover:bg-ink hover:text-paper disabled:border-line disabled:text-muted inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-5 font-bold transition-colors disabled:cursor-not-allowed disabled:hover:bg-transparent;
+  }
+
+  .field-label {
+    @apply mb-1 block text-sm font-bold;
+  }
+
+  .field-input {
+    @apply aria-invalid:border-coral min-h-11 w-full rounded-xl border border-stone-500 bg-white px-3 text-base;
+  }
+
+  .field-error {
+    @apply text-coral-dark mt-1 text-sm font-medium;
+  }
+}
