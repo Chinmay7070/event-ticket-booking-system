@@ -1,13 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { LoadError } from '../../components/LoadError';
 import { Pagination } from '../../components/Pagination';
 import { useAuth } from '../auth/auth-context';
+import { BookingDialog } from '../bookings/BookingDialog';
 import { EventCard } from './EventCard';
 import { FilterBar } from './FilterBar';
 import { FILTER_KEYS, toEventRequest } from './filters';
 import type { FilterKey } from './filters';
-import type { EventPage } from './types';
+import type { EventPage, TicketEvent } from './types';
 
 const GRID = 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3';
 
@@ -29,6 +31,7 @@ function Skeletons() {
 export function DashboardPage() {
   const { api } = useAuth();
   const [params, setParams] = useSearchParams();
+  const [booking, setBooking] = useState<TicketEvent | null>(null);
   const request = toEventRequest(params);
   const { data, error, isPending, isPlaceholderData, refetch } = useQuery({
     queryKey: ['events', request],
@@ -37,6 +40,9 @@ export function DashboardPage() {
     placeholderData: keepPreviousData,
   });
   const filtered = FILTER_KEYS.some((key) => params.has(key));
+  // The dialog shows the newest copy of its event. An event that has left the
+  // list (it started, say) keeps the copy it was opened with.
+  const bookingEvent = data?.events.find((event) => event.id === booking?.id) ?? booking;
 
   function setFilter(key: FilterKey, value: string) {
     const next = new URLSearchParams(params);
@@ -86,7 +92,7 @@ export function DashboardPage() {
       <ul className={`${GRID} ${isPlaceholderData ? 'opacity-60' : ''}`}>
         {data.events.map((event) => (
           <li key={event.id}>
-            <EventCard event={event} now={now} onBook={() => undefined} />
+            <EventCard event={event} now={now} onBook={setBooking} />
           </li>
         ))}
       </ul>
@@ -110,6 +116,7 @@ export function DashboardPage() {
           onPage={setPage}
         />
       )}
+      {bookingEvent && <BookingDialog event={bookingEvent} onClose={() => setBooking(null)} />}
     </>
   );
 }
