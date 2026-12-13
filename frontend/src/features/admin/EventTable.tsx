@@ -58,7 +58,7 @@ export function EventTable({ events, onAction }: EventTableProps) {
               {event.seatsAvailable}
             </td>
             <td role="cell" data-label="Actions">
-              <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+              <span className="flex flex-wrap justify-end gap-x-3 gap-y-1 whitespace-nowrap lg:flex-nowrap">
                 <button
                   type="button"
                   className="row-action"
