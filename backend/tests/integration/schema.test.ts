@@ -273,3 +273,33 @@ describe('Booking', () => {
     });
   });
 });
+
+describe('booking totals', () => {
+  it('stores the largest total the API limits allow: 10,000 tickets at 10,000,000 paise', async () => {
+    const user = await createUser(prisma);
+    const event = await createEvent(prisma);
+    const data = bookingData(user.id, event.id, {
+      tickets: 10_000,
+      unitPricePaise: 10_000_000,
+      totalPricePaise: 100_000_000_000,
+    });
+
+    const booking = await prisma.booking.create({ data });
+
+    expect(Number(booking.totalPricePaise)).toBe(100_000_000_000);
+  });
+
+  it('still refuses a large total that does not match price times tickets', async () => {
+    const user = await createUser(prisma);
+    const event = await createEvent(prisma);
+    const data = bookingData(user.id, event.id, {
+      tickets: 10_000,
+      unitPricePaise: 10_000_000,
+      totalPricePaise: 99_999_999_999,
+    });
+
+    const error = await captureError(() => prisma.booking.create({ data }));
+
+    expect(sqlStateOf(error)).toBe(SqlState.CHECK_VIOLATION);
+  });
+});
