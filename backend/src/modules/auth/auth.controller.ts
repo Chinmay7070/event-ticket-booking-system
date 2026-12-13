@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { AppError } from '../../shared/errors/app-error.js';
+import { authenticatedUser } from '../../middleware/authenticate.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
 import type { AuthService } from './auth.service.js';
 
@@ -27,11 +27,7 @@ export function createAuthController(service: AuthService): AuthController {
     },
 
     async me(req, res) {
-      // authenticate() sets req.user; without it this route was wired unprotected.
-      if (!req.user) {
-        throw AppError.unauthorized('Authentication required');
-      }
-      const user = await service.getCurrentUser(req.user.id);
+      const user = await service.getCurrentUser(authenticatedUser(req).id);
       res.status(200).json({ user });
     },
   };
