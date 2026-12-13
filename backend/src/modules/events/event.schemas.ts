@@ -144,3 +144,16 @@ export const eventIdParamsSchema = z.object({ id: z.uuid('Event id must be a val
 
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type EventIdParams = z.infer<typeof eventIdParamsSchema>;
+
+const MAX_SEATS_PER_ADDITION = 10_000;
+
+/** Body of POST /api/events/:id/add-seats. */
+export const addSeatsSchema = z.object({
+  seats: z
+    .number('Seats must be a number')
+    .int('Seats must be a whole number')
+    .min(1, 'Add at least 1 seat')
+    .max(MAX_SEATS_PER_ADDITION, `Add at most ${MAX_SEATS_PER_ADDITION} seats at a time`),
+});
+
+export type AddSeatsInput = z.infer<typeof addSeatsSchema>;

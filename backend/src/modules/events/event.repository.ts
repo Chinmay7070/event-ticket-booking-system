@@ -41,6 +41,12 @@ export interface EventRepository {
   update(id: string, changes: UpdateEventInput): Promise<EventRecord | null>;
   /** Returns false for an unknown id. Throws EventHasBookingsError when bookings exist. */
   remove(id: string): Promise<boolean>;
+  /**
+   * Adds seats in one atomic statement, only if the event starts after
+   * `startingAfter`. Returns null when no such event was updated.
+   */
+  addSeats(id: string, seats: number, startingAfter: Date): Promise<EventRecord | null>;
+  exists(id: string): Promise<boolean>;
   /** One page of matches sorted by start time then code, and the total number of matches. */
   search(
     criteria: EventSearchCriteria,
@@ -152,6 +158,21 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
       } catch (error) {
         throw asDuplicateCode(error);
       }
+    },
+
+    async addSeats(id, seats, startingAfter) {
+      // One UPDATE ... SET seats_available = seats_available + n WHERE id AND
+      // starts_at > now: no read-then-write, so no lost or late additions.
+      const [updated] = await prisma.event.updateManyAndReturn({
+        where: { id, startsAt: { gt: startingAfter } },
+        data: { seatsAvailable: { increment: seats } },
+        select: eventFields,
+      });
+      return updated ?? null;
+    },
+
+    async exists(id) {
+      return (await prisma.event.count({ where: { id } })) > 0;
     },
 
     async remove(id) {

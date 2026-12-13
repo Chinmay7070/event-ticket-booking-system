@@ -4,6 +4,7 @@ import { requireRole } from '../../middleware/require-role.js';
 import { validate } from '../../middleware/validate.js';
 import type { EventController } from './event.controller.js';
 import {
+  addSeatsSchema,
   createEventSchema,
   eventIdParamsSchema,
   listEventsQuerySchema,
@@ -41,6 +42,14 @@ export function createEventRouter({ controller, authenticate }: EventRouterDepen
     controller.update,
   );
   router.delete('/:id', authenticate, adminOnly, validId, controller.remove);
+  router.post(
+    '/:id/add-seats',
+    authenticate,
+    adminOnly,
+    validId,
+    validate(addSeatsSchema),
+    controller.addSeats,
+  );
 
   return router;
 }

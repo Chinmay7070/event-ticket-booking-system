@@ -15,6 +15,7 @@ export interface EventService {
   search(query: SearchEventsQuery): Promise<EventPage>;
   update(id: string, changes: UpdateEventInput): Promise<EventRecord>;
   remove(id: string): Promise<void>;
+  addSeats(id: string, seats: number): Promise<EventRecord>;
 }
 
 export interface EventServiceDependencies {
@@ -97,6 +98,18 @@ export function createEventService({ events, clock }: EventServiceDependencies):
       if (!removed) {
         throw eventNotFound();
       }
+    },
+
+    async addSeats(id, seats) {
+      const updated = await events.addSeats(id, seats, clock.now());
+      if (updated) {
+        return updated;
+      }
+      // Nothing was updated: either there is no such event, or it has started.
+      if (!(await events.exists(id))) {
+        throw eventNotFound();
+      }
+      throw AppError.conflict('This event has already started', { code: 'EVENT_ALREADY_STARTED' });
     },
   };
 }

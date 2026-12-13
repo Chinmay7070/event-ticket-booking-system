@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import type {
+  AddSeatsInput,
   CreateEventInput,
   EventIdParams,
   SearchEventsQuery,
@@ -13,6 +14,7 @@ export interface EventController {
   create: RequestHandler;
   update: RequestHandler;
   remove: RequestHandler;
+  addSeats: RequestHandler;
 }
 
 /** Thin HTTP layer: validate() has already parsed the input, the service holds the rules. */
@@ -39,6 +41,12 @@ export function createEventController(service: EventService): EventController {
       const { id } = req.params as EventIdParams;
       await service.remove(id);
       res.status(204).end();
+    },
+
+    async addSeats(req, res) {
+      const { id } = req.params as EventIdParams;
+      const { seats } = req.body as AddSeatsInput;
+      res.status(200).json(await service.addSeats(id, seats));
     },
   };
 }
