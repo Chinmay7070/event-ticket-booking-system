@@ -28,7 +28,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="region"
         aria-label="Notifications"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2"
+        // At the top: the booking sheet's buttons sit at the bottom of a phone screen.
+        className="pointer-events-none fixed inset-x-4 top-4 z-50 flex flex-col items-center gap-2"
       >
         {toasts.map((toast) => (
           <div

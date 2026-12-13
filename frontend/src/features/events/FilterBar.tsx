@@ -66,8 +66,8 @@ export function FilterBar({ params, onChange, onClear }: FilterBarProps) {
             ))}
           </select>
         </div>
-        {field('from', 'From', { type: 'date' })}
-        {field('to', 'To', { type: 'date' })}
+        {field('from', 'From', { type: 'date' }, 'col-span-2 sm:col-span-1')}
+        {field('to', 'To', { type: 'date' }, 'col-span-2 sm:col-span-1')}
         {field('minPrice', 'Min price (₹)', { type: 'number', min: 0, inputMode: 'decimal' })}
         {field('maxPrice', 'Max price (₹)', { type: 'number', min: 0, inputMode: 'decimal' })}
       </div>
