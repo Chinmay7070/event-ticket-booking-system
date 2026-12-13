@@ -62,3 +62,67 @@ export const createEventSchema = z.object({
 });
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+
+const MAX_PAGE_SIZE = 100;
+/** Far beyond any real listing; keeps the database offset a sensible integer. */
+const MAX_PAGE = 1_000_000;
+
+/** A whole number that arrives as text in the query string. */
+const queryNumber = (label: string, min: number, max: number) =>
+  z.coerce
+    .number(`${label} must be a number`)
+    .int(`${label} must be a whole number`)
+    .min(min, `${label} must be at least ${min}`)
+    .max(max, `${label} cannot be more than ${max}`);
+
+/** A search form sends "name=" for an empty field. That means "no filter". */
+function withoutBlanks(query: unknown): unknown {
+  if (typeof query !== 'object' || query === null) {
+    return query;
+  }
+  return Object.fromEntries(
+    Object.entries(query).filter(([, value]) => !(typeof value === 'string' && !value.trim())),
+  );
+}
+
+const paginationFields = {
+  page: queryNumber('Page', 1, MAX_PAGE).default(1),
+  pageSize: queryNumber('Page size', 1, MAX_PAGE_SIZE).default(20),
+};
+
+const filterText = z.string().trim().max(120, 'Filter text is at most 120 characters');
+
+const priceFilter = queryNumber('Price in paise', 0, MAX_TICKET_PRICE_PAISE);
+
+/** Query of GET /api/events: pagination only. */
+export const listEventsQuerySchema = z.preprocess(withoutBlanks, z.object(paginationFields));
+
+/** Query of GET /api/events/search. Every filter is optional and they combine. */
+export const searchEventsQuerySchema = z.preprocess(
+  withoutBlanks,
+  z
+    .object({
+      ...paginationFields,
+      name: filterText.optional(),
+      venue: filterText.optional(),
+      category: categorySchema.optional(),
+      from: startsAtSchema.optional(),
+      to: startsAtSchema.optional(),
+      minPricePaise: priceFilter.optional(),
+      maxPricePaise: priceFilter.optional(),
+    })
+    .superRefine((query, context) => {
+      const backToFront = (path: string, message: string) =>
+        context.addIssue({ code: 'custom', path: [path], message });
+
+      if (query.from && query.to && query.from > query.to) {
+        backToFront('from', 'from cannot be later than to');
+      }
+      const { minPricePaise: min, maxPricePaise: max } = query;
+      if (min !== undefined && max !== undefined && min > max) {
+        backToFront('minPricePaise', 'minPricePaise cannot be more than maxPricePaise');
+      }
+    }),
+);
+
+export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;

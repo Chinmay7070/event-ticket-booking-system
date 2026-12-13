@@ -3,7 +3,11 @@ import type { RequestHandler } from 'express';
 import { requireRole } from '../../middleware/require-role.js';
 import { validate } from '../../middleware/validate.js';
 import type { EventController } from './event.controller.js';
-import { createEventSchema } from './event.schemas.js';
+import {
+  createEventSchema,
+  listEventsQuerySchema,
+  searchEventsQuerySchema,
+} from './event.schemas.js';
 
 export interface EventRouterDependencies {
   controller: EventController;
@@ -14,6 +18,14 @@ export interface EventRouterDependencies {
 export function createEventRouter({ controller, authenticate }: EventRouterDependencies): Router {
   const router = Router();
   const adminOnly = requireRole('ADMIN');
+
+  router.get('/', authenticate, validate(listEventsQuerySchema, 'query'), controller.search);
+  router.get(
+    '/search',
+    authenticate,
+    validate(searchEventsQuerySchema, 'query'),
+    controller.search,
+  );
 
   // Order matters: who are you (401), may you (403), is the input valid (400).
   router.post('/', authenticate, adminOnly, validate(createEventSchema), controller.create);

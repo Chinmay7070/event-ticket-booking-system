@@ -28,6 +28,7 @@ function setup() {
       createdAt: NOW,
       updatedAt: NOW,
     })),
+    search: vi.fn(async () => ({ events: [], total: 0 })),
   };
   return { events, service: createEventService({ events, clock: fixedClock }) };
 }
