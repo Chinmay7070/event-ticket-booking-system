@@ -191,6 +191,31 @@ describe('seedDemoEvents', () => {
     expect(after.seatsAvailable).toBe(7);
   });
 
+  /** The wall clock in India as "YYYY-MM-DD HH:mm:ss". */
+  const inIndia = (moment: Date) => moment.toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' });
+
+  it('starts every event on the dot of an evening time in India', async () => {
+    // 03:17:42 UTC is a quarter to nine in the morning in India.
+    await seedDemoEvents(prisma, new Date('2030-01-01T03:17:42.500Z'));
+
+    for (const event of await prisma.event.findMany()) {
+      expect(inIndia(event.startsAt).slice(11), event.code).toMatch(/^(18|19):30:00$/);
+      expect(event.startsAt.getUTCMilliseconds(), event.code).toBe(0);
+    }
+  });
+
+  it('gives each event its own day, one to six weeks after the date in India', async () => {
+    // 20:00 UTC on 1 January is already 2 January in India.
+    await seedDemoEvents(prisma, new Date('2030-01-01T20:00:00.000Z'));
+
+    const days = (await prisma.event.findMany())
+      .map((event) => inIndia(event.startsAt).slice(0, 10))
+      .sort();
+    expect(new Set(days).size).toBe(days.length);
+    expect(days[0]).toBe('2030-01-09');
+    expect(days.at(-1)! <= '2030-02-13').toBe(true);
+  });
+
   it('defaults to the current time', async () => {
     await seedDemoEvents(prisma);
 
