@@ -37,6 +37,13 @@ function rethrowAsHttpError(error: unknown): never {
 
 /** Business rules for events. */
 export function createEventService({ events, clock }: EventServiceDependencies): EventService {
+  /** Why a write that only applies to upcoming events changed nothing. */
+  async function whyNotUpdated(id: string): Promise<AppError> {
+    return (await events.exists(id))
+      ? AppError.conflict('This event has already started', { code: 'EVENT_ALREADY_STARTED' })
+      : eventNotFound();
+  }
+
   /** Same 400 shape as a schema failure, so the client handles both alike. */
   function assertStartsInFuture(startsAt: Date): void {
     if (startsAt.getTime() <= clock.now().getTime()) {
@@ -76,9 +83,11 @@ export function createEventService({ events, clock }: EventServiceDependencies):
         assertStartsInFuture(changes.startsAt);
       }
       // Bookings store their own price snapshot, so a new price leaves them alone.
-      const updated = await events.update(id, changes).catch(rethrowAsHttpError);
+      // A started event is locked: moving it forward would reopen it for
+      // booking and cancellation. The condition is part of the update itself.
+      const updated = await events.update(id, changes, clock.now()).catch(rethrowAsHttpError);
       if (!updated) {
-        throw eventNotFound();
+        throw await whyNotUpdated(id);
       }
       return updated;
     },
@@ -102,14 +111,10 @@ export function createEventService({ events, clock }: EventServiceDependencies):
 
     async addSeats(id, seats) {
       const updated = await events.addSeats(id, seats, clock.now());
-      if (updated) {
-        return updated;
+      if (!updated) {
+        throw await whyNotUpdated(id);
       }
-      // Nothing was updated: either there is no such event, or it has started.
-      if (!(await events.exists(id))) {
-        throw eventNotFound();
-      }
-      throw AppError.conflict('This event has already started', { code: 'EVENT_ALREADY_STARTED' });
+      return updated;
     },
   };
 }

@@ -37,8 +37,11 @@ export interface PageRequest {
 export interface EventRepository {
   /** Throws DuplicateEventCodeError when the code is already used. */
   create(event: CreateEventInput): Promise<EventRecord>;
-  /** Returns null for an unknown id. Throws DuplicateEventCodeError like create(). */
-  update(id: string, changes: UpdateEventInput): Promise<EventRecord | null>;
+  /**
+   * Updates the event only if it starts after `startingAfter`. Returns null when
+   * no such event was updated. Throws DuplicateEventCodeError like create().
+   */
+  update(id: string, changes: UpdateEventInput, startingAfter: Date): Promise<EventRecord | null>;
   /** Returns false for an unknown id. Throws EventHasBookingsError when bookings exist. */
   remove(id: string): Promise<boolean>;
   /**
@@ -146,11 +149,11 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
       }
     },
 
-    async update(id, changes) {
+    async update(id, changes, startingAfter) {
       try {
         // "Many" returns an empty list for an unknown id instead of throwing.
         const [updated] = await prisma.event.updateManyAndReturn({
-          where: { id },
+          where: { id, startsAt: { gt: startingAfter } },
           data: changes,
           select: eventFields,
         });
