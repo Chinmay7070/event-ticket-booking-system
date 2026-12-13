@@ -1,3 +1,5 @@
+import type { TicketEvent } from '../features/events/types';
+
 export const TOKEN_KEY = 'marquee.token';
 
 export const USER = {
@@ -8,3 +10,18 @@ export const USER = {
 };
 
 export const ADMIN = { ...USER, name: 'Ravi Admin', role: 'ADMIN' as const };
+
+/** An upcoming event with seats. 14:00 UTC is 7:30 pm in the tests' time zone. */
+export const anEvent = (overrides: Partial<TicketEvent> = {}): TicketEvent => ({
+  id: '56d2e29e-643c-4c83-b954-6720c959ae6f',
+  code: 'ROCK-2027',
+  name: 'Rock Night',
+  venue: 'City Arena',
+  category: 'CONCERT',
+  startsAt: '2099-03-01T14:00:00.000Z',
+  ticketPricePaise: 150_000,
+  seatsAvailable: 200,
+  createdAt: '2026-12-13T09:00:00.000Z',
+  updatedAt: '2026-12-13T09:00:00.000Z',
+  ...overrides,
+});
