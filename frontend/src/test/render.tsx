@@ -8,7 +8,7 @@ import { AuthProvider } from '../features/auth/AuthProvider';
 /** Shows where the router is, so tests can assert on the URL. */
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{location.pathname + location.search}</output>;
+  return <span data-testid="location">{location.pathname + location.search}</span>;
 }
 
 /** Renders inside the same providers as the real app, starting at `route`. */
