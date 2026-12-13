@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createEventSchema } from '../../../src/modules/events/event.schemas.js';
+import {
+  createEventSchema,
+  listEventsQuerySchema,
+  searchEventsQuerySchema,
+} from '../../../src/modules/events/event.schemas.js';
 
 const valid = {
   code: 'ROCK-2027',
@@ -69,5 +73,71 @@ describe('createEventSchema', () => {
     expect(failedFields({ seatsAvailable: -1 })).toEqual(['seatsAvailable']);
     expect(failedFields({ seatsAvailable: 100_001 })).toEqual(['seatsAvailable']);
     expect(failedFields({ seatsAvailable: '200' })).toEqual(['seatsAvailable']);
+  });
+});
+
+/** The query parameters that fail. Query values always arrive as strings. */
+function failedParams(query: Record<string, unknown>): string[] {
+  const result = searchEventsQuerySchema.safeParse(query);
+  return result.success ? [] : [...new Set(result.error.issues.map((i) => i.path.join('.')))];
+}
+
+describe('list and search query schemas', () => {
+  it('defaults to page 1 with 20 events, and listing takes no filters', () => {
+    expect(listEventsQuerySchema.parse({ name: 'rock' })).toEqual({ page: 1, pageSize: 20 });
+    expect(searchEventsQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it('converts every filter from its query-string form', () => {
+    const result = searchEventsQuerySchema.parse({
+      page: '2',
+      pageSize: '100',
+      name: ' rock ',
+      venue: 'arena',
+      category: 'sports',
+      from: '2027-03-01T00:00:00+05:30',
+      to: '2027-04-01T00:00:00Z',
+      minPricePaise: '100',
+      maxPricePaise: '100',
+    });
+
+    expect(result).toEqual({
+      page: 2,
+      pageSize: 100,
+      name: 'rock',
+      venue: 'arena',
+      category: 'SPORTS',
+      from: new Date('2027-02-28T18:30:00.000Z'),
+      to: new Date('2027-04-01T00:00:00.000Z'),
+      minPricePaise: 100,
+      maxPricePaise: 100,
+    });
+  });
+
+  it('treats a blank value, as an empty form field sends it, as not given', () => {
+    expect(
+      searchEventsQuerySchema.parse({ page: '', name: '  ', category: '', minPricePaise: '' }),
+    ).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it('rejects a page size above 100 and a page below 1', () => {
+    expect(failedParams({ pageSize: '101' })).toEqual(['pageSize']);
+    expect(failedParams({ page: '0' })).toEqual(['page']);
+  });
+
+  it('rejects a price or page too large for the database', () => {
+    expect(failedParams({ maxPricePaise: '3000000000' })).toEqual(['maxPricePaise']);
+    expect(failedParams({ page: '1000001' })).toEqual(['page']);
+  });
+
+  it('rejects a date without an offset', () => {
+    expect(failedParams({ from: '2027-03-01' })).toEqual(['from']);
+  });
+
+  it('rejects a range that is back to front', () => {
+    expect(failedParams({ from: '2027-04-01T00:00:00Z', to: '2027-03-01T00:00:00Z' })).toEqual([
+      'from',
+    ]);
+    expect(failedParams({ minPricePaise: '200', maxPricePaise: '100' })).toEqual(['minPricePaise']);
   });
 });

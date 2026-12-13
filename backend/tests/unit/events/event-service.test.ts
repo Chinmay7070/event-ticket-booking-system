@@ -66,3 +66,28 @@ describe('create', () => {
     });
   });
 });
+
+describe('search', () => {
+  it('asks only for events after now, one page at a time', async () => {
+    const { events, service } = setup();
+
+    await service.search({ page: 3, pageSize: 10, name: 'rock' });
+
+    expect(events.search).toHaveBeenCalledWith(
+      { name: 'rock', startsAfter: NOW },
+      { skip: 20, take: 10 },
+    );
+  });
+
+  it('reports the page, the total and the number of pages', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.search).mockResolvedValueOnce({ events: [], total: 41 });
+
+    const result = await service.search({ page: 1, pageSize: 20 });
+
+    expect(result).toEqual({
+      events: [],
+      pagination: { page: 1, pageSize: 20, total: 41, totalPages: 3 },
+    });
+  });
+});
