@@ -91,3 +91,50 @@ describe('listMine', () => {
     ]);
   });
 });
+
+describe('cancel', () => {
+  const later = new Date(NOW.getTime() + 1000);
+
+  it("cancels as the caller, at the clock's time", async () => {
+    const { bookings, service } = setup();
+
+    const booking = await service.cancel('user-1', 'booking-1');
+
+    expect(bookings.cancel).toHaveBeenCalledWith({
+      bookingId: 'booking-1',
+      userId: 'user-1',
+      now: NOW,
+    });
+    expect(booking).toMatchObject({ status: 'CANCELLED', cancelledAt: NOW, canCancel: false });
+  });
+
+  it.each([
+    ['the caller has no such booking', null, 404, 'BOOKING_NOT_FOUND'],
+    [
+      'the event starts now',
+      { status: 'CONFIRMED' as const, startsAt: NOW },
+      409,
+      'EVENT_ALREADY_STARTED',
+    ],
+    [
+      'it is already cancelled',
+      { status: 'CANCELLED' as const, startsAt: later },
+      409,
+      'BOOKING_ALREADY_CANCELLED',
+    ],
+    [
+      'it is already cancelled and the event has since started',
+      { status: 'CANCELLED' as const, startsAt: NOW },
+      409,
+      'BOOKING_ALREADY_CANCELLED',
+    ],
+  ])('explains a refusal when %s', async (_label, existing, statusCode, code) => {
+    const { bookings, service } = setup();
+    vi.mocked(bookings.cancel).mockResolvedValueOnce({ booking: null, existing });
+
+    await expect(service.cancel('user-1', 'booking-1')).rejects.toMatchObject({
+      statusCode,
+      code,
+    });
+  });
+});
