@@ -46,7 +46,7 @@ npm run dev                 # http://localhost:5173
 
 - The dev server must stay on port 5173: it is the origin the backend allows in `CORS_ORIGINS`.
 - `npm test` runs against a mock API and needs no backend.
-- `npm run test:e2e` drives a real browser through register, filter and book, against the dev database. It starts both servers if they are not running. The first time, run `npx playwright install chromium`.
+- `npm run test:e2e` drives a real browser against the dev database: a user registers, books and cancels, and the seeded admin creates, edits and deletes an event. It reads the admin login from `backend/.env` and starts both servers if they are not running. The first time, run `npx playwright install chromium`.
 
 The API contract is in [docs/api.md](docs/api.md).
 
