@@ -2,11 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation } from 'react-router';
 import { TextField } from '../../components/TextField';
+import { showServerError } from '../../lib/server-errors';
 import { useAuth } from './auth-context';
 import type { Registration } from './auth-context';
 import { AuthLayout } from './AuthLayout';
 import { registerSchema } from './schemas';
-import { showServerError } from './server-errors';
 
 export function RegisterPage() {
   const { register: createAccount } = useAuth();
@@ -23,7 +23,9 @@ export function RegisterPage() {
 
   const submit = handleSubmit((values) =>
     createAccount(values).catch((error: unknown) =>
-      showServerError(error, ['name', 'email', 'password'], setError),
+      showServerError(error, ['name', 'email', 'password'], setError, {
+        codes: { EMAIL_TAKEN: 'email' },
+      }),
     ),
   );
 

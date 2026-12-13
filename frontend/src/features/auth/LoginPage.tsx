@@ -2,11 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation } from 'react-router';
 import { TextField } from '../../components/TextField';
+import { showServerError } from '../../lib/server-errors';
 import { useAuth } from './auth-context';
 import type { Credentials } from './auth-context';
 import { AuthLayout } from './AuthLayout';
 import { loginSchema } from './schemas';
-import { showServerError } from './server-errors';
 
 export function LoginPage() {
   const { login } = useAuth();
