@@ -206,10 +206,96 @@ describe('GET /api/bookings/me', () => {
   });
 });
 
+describe('POST /api/bookings/:id/cancel', () => {
+  const cancel = (bookingId: string, as: string = userId, role: 'USER' | 'ADMIN' = 'USER') =>
+    request(app).post(`/api/bookings/${bookingId}/cancel`).set('Authorization', bearer(role, as));
+
+  /** A booking of 2 tickets by the current user, on an event with 8 seats left. */
+  async function seedBooking(eventFields: { startsAt?: Date } = {}) {
+    const event = await createEvent(prisma, { seatsAvailable: 8, ...eventFields });
+    const booking = await prisma.booking.create({ data: bookingData(userId, event.id) });
+    return { event, booking };
+  }
+
+  const stored = (id: string) => prisma.booking.findUniqueOrThrow({ where: { id } });
+
+  it('answers 200 with the cancelled booking and returns the seats', async () => {
+    const { event, booking } = await seedBooking();
+
+    const response = await cancel(booking.id);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      id: booking.id,
+      status: 'CANCELLED',
+      cancelledAt: expect.any(String),
+      canCancel: false,
+      totalPricePaise: 100_000,
+      event: { id: event.id },
+    });
+    await expect(seatsOf(event.id)).resolves.toBe(10);
+    await expect(stored(booking.id)).resolves.toMatchObject({ status: 'CANCELLED' });
+  });
+
+  it("hides another user's booking, even from an admin, as if it did not exist", async () => {
+    const { event, booking } = await seedBooking();
+    const stranger = (await createUser(prisma)).id;
+
+    const asUser = await cancel(booking.id, stranger);
+    const asAdmin = await cancel(booking.id, stranger, 'ADMIN');
+    const unknown = await cancel(UNKNOWN_ID);
+
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe('BOOKING_NOT_FOUND');
+    for (const response of [asUser, asAdmin]) {
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual(unknown.body);
+    }
+    await expect(stored(booking.id)).resolves.toEqual(booking);
+    await expect(seatsOf(event.id)).resolves.toBe(8);
+  });
+
+  it('answers 409 EVENT_ALREADY_STARTED and changes nothing', async () => {
+    const { event, booking } = await seedBooking({ startsAt: past() });
+
+    const response = await cancel(booking.id);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_ALREADY_STARTED');
+    await expect(stored(booking.id)).resolves.toEqual(booking);
+    await expect(seatsOf(event.id)).resolves.toBe(8);
+  });
+
+  it('answers 409 BOOKING_ALREADY_CANCELLED and returns no seats a second time', async () => {
+    const { event, booking } = await seedBooking();
+    await cancel(booking.id).expect(200);
+
+    const response = await cancel(booking.id);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('BOOKING_ALREADY_CANCELLED');
+    await expect(seatsOf(event.id)).resolves.toBe(10);
+  });
+
+  it('returns the seats exactly once when two cancels arrive at once', async () => {
+    const { event, booking } = await seedBooking();
+
+    const responses = await Promise.all([cancel(booking.id), cancel(booking.id)]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    await expect(seatsOf(event.id)).resolves.toBe(10);
+  });
+
+  it('answers 400 for a malformed id', async () => {
+    expect((await cancel('42')).status).toBe(400);
+  });
+});
+
 describe('bookings access control', () => {
   it.each([
     ['post', `/api/events/${UNKNOWN_ID}/book`],
     ['get', '/api/bookings/me'],
+    ['post', `/api/bookings/${UNKNOWN_ID}/cancel`],
   ] as const)('%s %s answers 401 without a token', async (method, path) => {
     const response = await request(app)[method](path).send({ tickets: 1 });
 
