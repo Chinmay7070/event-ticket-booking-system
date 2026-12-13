@@ -1,5 +1,6 @@
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { isForeignKeyViolation } from '../../shared/database/db-errors.js';
+import type { PageRequest } from '../../shared/utils/pagination.js';
 import type { EventCategory } from '../events/event.schemas.js';
 
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
@@ -46,6 +47,11 @@ export interface BookingRepository {
    * Throws UnknownUserError when the user no longer exists.
    */
   book(request: NewBooking): Promise<BookResult>;
+  /** One page of the user's own bookings, newest first, and how many they have. */
+  listForUser(
+    userId: string,
+    page: PageRequest,
+  ): Promise<{ bookings: BookingRecord[]; total: number }>;
 }
 
 /** Raised when a booking would belong to a user that no longer exists. */
@@ -78,6 +84,26 @@ function toRecord<T extends { totalPricePaise: bigint }>(row: T) {
 /** Prisma implementation. Only repositories talk to the database. */
 export function createBookingRepository(prisma: PrismaClient): BookingRepository {
   return {
+    async listForUser(userId, { skip, take }) {
+      const where = { userId };
+      // One snapshot for both queries, so the total always matches the page.
+      const [rows, total] = await prisma.$transaction(
+        [
+          prisma.booking.findMany({
+            where,
+            select: bookingFields,
+            // id breaks ties, so pages never overlap.
+            orderBy: [{ bookedAt: 'desc' }, { id: 'desc' }],
+            skip,
+            take,
+          }),
+          prisma.booking.count({ where }),
+        ],
+        { isolationLevel: 'RepeatableRead' },
+      );
+      return { bookings: rows.map(toRecord), total };
+    },
+
     async book({ userId, eventId, tickets, now }) {
       try {
         return await prisma.$transaction(async (tx) => {

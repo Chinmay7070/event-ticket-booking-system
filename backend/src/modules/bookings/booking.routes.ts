@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import { validate } from '../../middleware/validate.js';
+import { paginationQuerySchema } from '../../shared/utils/pagination.js';
 import { eventIdParamsSchema } from '../events/event.schemas.js';
 import type { BookingController } from './booking.controller.js';
 import { bookTicketsSchema } from './booking.schemas.js';
@@ -23,6 +24,12 @@ export function createBookingRouter({
     validate(eventIdParamsSchema, 'params'),
     validate(bookTicketsSchema),
     controller.book,
+  );
+  router.get(
+    '/bookings/me',
+    authenticate,
+    validate(paginationQuerySchema, 'query'),
+    controller.listMine,
   );
 
   return router;

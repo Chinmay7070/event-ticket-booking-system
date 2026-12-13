@@ -1,5 +1,7 @@
 import { AppError } from '../../shared/errors/app-error.js';
 import type { Clock } from '../../shared/utils/clock.js';
+import { toPageRequest, toPagination } from '../../shared/utils/pagination.js';
+import type { Pagination, PaginationQuery } from '../../shared/utils/pagination.js';
 import { invalidToken } from '../auth/auth.errors.js';
 import { eventAlreadyStarted, eventNotFound } from '../events/event.errors.js';
 import { UnknownUserError } from './booking.repository.js';
@@ -11,8 +13,14 @@ export interface BookingView extends BookingRecord {
   canCancel: boolean;
 }
 
+export interface BookingPage {
+  bookings: BookingView[];
+  pagination: Pagination;
+}
+
 export interface BookingService {
   book(userId: string, eventId: string, tickets: number): Promise<BookingView>;
+  listMine(userId: string, query: PaginationQuery): Promise<BookingPage>;
 }
 
 export interface BookingServiceDependencies {
@@ -20,7 +28,7 @@ export interface BookingServiceDependencies {
   clock: Clock;
 }
 
-/** Business rules for booking tickets. */
+/** Business rules for bookings. */
 export function createBookingService({
   bookings,
   clock,
@@ -32,6 +40,15 @@ export function createBookingService({
   }
 
   return {
+    async listMine(userId, query) {
+      const { bookings: found, total } = await bookings.listForUser(userId, toPageRequest(query));
+      const now = clock.now();
+      return {
+        bookings: found.map((booking) => toView(booking, now)),
+        pagination: toPagination(query, total),
+      };
+    },
+
     async book(userId, eventId, tickets) {
       const now = clock.now();
       const result = await bookings
