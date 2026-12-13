@@ -59,8 +59,10 @@ These can come from any endpoint, so the endpoint sections do not repeat them:
 | Status | Code | When |
 | --- | --- | --- |
 | 400 | `INVALID_JSON` | The body is not valid JSON |
+| 400 | `BAD_REQUEST` | The body could not be read, e.g. it does not match its `Content-Encoding` |
 | 404 | `NOT_FOUND` | No such route |
 | 413 | `PAYLOAD_TOO_LARGE` | The body is over 100 KB |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The body declares a charset or content encoding the server cannot read |
 | 500 | `INTERNAL_ERROR` | Unexpected server error. No internal detail is sent. |
 
 These can come from any **protected** endpoint:

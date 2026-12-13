@@ -17,11 +17,36 @@ function toBody(code: string, message: string, details?: unknown): ErrorBody {
   return { error: details === undefined ? { code, message } : { code, message, details } };
 }
 
-function getBodyParserErrorType(err: unknown): string | undefined {
-  if (typeof err === 'object' && err !== null && 'type' in err && typeof err.type === 'string') {
-    return err.type;
+interface BodyParserError {
+  status: number;
+  type?: unknown;
+}
+
+/**
+ * express.json() raises http-errors: a status, and expose=true when the fault is
+ * the client's. Requiring both keeps an unrelated error that merely has a
+ * status (say, from a call to another service) a 500.
+ */
+function isBodyParserClientError(err: unknown): err is BodyParserError {
+  if (typeof err !== 'object' || err === null || !('status' in err) || !('expose' in err)) {
+    return false;
   }
-  return undefined;
+  const { status, expose } = err;
+  return expose === true && typeof status === 'number' && status >= 400 && status < 500;
+}
+
+/** Fixed texts: the parser's own messages can echo the request body. */
+function describeBodyError({ status, type }: BodyParserError): [code: string, message: string] {
+  if (status === 413) {
+    return ['PAYLOAD_TOO_LARGE', 'Request body is too large'];
+  }
+  if (status === 415) {
+    return ['UNSUPPORTED_MEDIA_TYPE', 'Unsupported charset or content encoding'];
+  }
+  if (type === 'entity.parse.failed') {
+    return ['INVALID_JSON', 'Request body is not valid JSON'];
+  }
+  return ['BAD_REQUEST', 'The request body could not be read'];
 }
 
 /**
@@ -44,15 +69,9 @@ export function createErrorHandler(logger: ErrorLogger): ErrorRequestHandler {
       return;
     }
 
-    // Errors raised by express.json() carry a `type` instead of being AppErrors.
-    // Their own messages can echo the request body, so fixed text is sent.
-    const bodyParserType = getBodyParserErrorType(err);
-    if (bodyParserType === 'entity.too.large') {
-      res.status(413).json(toBody('PAYLOAD_TOO_LARGE', 'Request body is too large'));
-      return;
-    }
-    if (bodyParserType === 'entity.parse.failed') {
-      res.status(400).json(toBody('INVALID_JSON', 'Request body is not valid JSON'));
+    // Errors raised by express.json() are not AppErrors, but carry a 4xx status.
+    if (isBodyParserClientError(err)) {
+      res.status(err.status).json(toBody(...describeBodyError(err)));
       return;
     }
 
