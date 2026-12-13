@@ -4,7 +4,7 @@ import { validate } from '../../middleware/validate.js';
 import { paginationQuerySchema } from '../../shared/utils/pagination.js';
 import { eventIdParamsSchema } from '../events/event.schemas.js';
 import type { BookingController } from './booking.controller.js';
-import { bookTicketsSchema } from './booking.schemas.js';
+import { bookingIdParamsSchema, bookTicketsSchema } from './booking.schemas.js';
 
 export interface BookingRouterDependencies {
   controller: BookingController;
@@ -30,6 +30,12 @@ export function createBookingRouter({
     authenticate,
     validate(paginationQuerySchema, 'query'),
     controller.listMine,
+  );
+  router.post(
+    '/bookings/:id/cancel',
+    authenticate,
+    validate(bookingIdParamsSchema, 'params'),
+    controller.cancel,
   );
 
   return router;

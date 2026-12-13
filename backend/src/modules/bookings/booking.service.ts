@@ -21,6 +21,7 @@ export interface BookingPage {
 export interface BookingService {
   book(userId: string, eventId: string, tickets: number): Promise<BookingView>;
   listMine(userId: string, query: PaginationQuery): Promise<BookingPage>;
+  cancel(userId: string, bookingId: string): Promise<BookingView>;
 }
 
 export interface BookingServiceDependencies {
@@ -40,6 +41,29 @@ export function createBookingService({
   }
 
   return {
+    async cancel(userId, bookingId) {
+      const now = clock.now();
+      const result = await bookings.cancel({ bookingId, userId, now });
+      if (result.booking) {
+        return toView(result.booking, now);
+      }
+
+      const { existing } = result;
+      if (!existing) {
+        // 404, not 403, for another user's booking too: a 403 would confirm that
+        // the id exists and let someone probe for other people's bookings (IDOR).
+        // Admins get the same answer, as only the booker may cancel.
+        throw AppError.notFound('Booking not found', { code: 'BOOKING_NOT_FOUND' });
+      }
+      if (existing.status === 'CANCELLED') {
+        throw AppError.conflict('This booking is already cancelled', {
+          code: 'BOOKING_ALREADY_CANCELLED',
+        });
+      }
+      // Confirmed and yet not updated: the event has started.
+      throw eventAlreadyStarted();
+    },
+
     async listMine(userId, query) {
       const { bookings: found, total } = await bookings.listForUser(userId, toPageRequest(query));
       const now = clock.now();

@@ -11,4 +11,7 @@ export const bookTicketsSchema = z.object({
     .max(MAX_TICKETS, `Book at most ${MAX_TICKETS} tickets at a time`),
 });
 
+export const bookingIdParamsSchema = z.object({ id: z.uuid('Booking id must be a valid UUID') });
+
+export type BookingIdParams = z.infer<typeof bookingIdParamsSchema>;
 export type BookTicketsInput = z.infer<typeof bookTicketsSchema>;

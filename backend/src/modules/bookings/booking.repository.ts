@@ -40,6 +40,22 @@ export type BookResult =
   | { booking: BookingRecord }
   | { booking: null; event: { startsAt: Date; seatsAvailable: number } | null };
 
+export interface Cancellation {
+  bookingId: string;
+  /** Only this user's booking can be cancelled. */
+  userId: string;
+  /** The moment of cancelling: the event must start after it. */
+  now: Date;
+}
+
+/**
+ * Either the cancelled booking, or why nothing changed: the state of the booking
+ * as seen by the same transaction, or null when this user has no such booking.
+ */
+export type CancelResult =
+  | { booking: BookingRecord }
+  | { booking: null; existing: { status: BookingStatus; startsAt: Date } | null };
+
 /** What the bookings service needs from storage. Unit tests pass a fake. */
 export interface BookingRepository {
   /**
@@ -47,6 +63,8 @@ export interface BookingRepository {
    * Throws UnknownUserError when the user no longer exists.
    */
   book(request: NewBooking): Promise<BookResult>;
+  /** Cancels the booking and returns its seats atomically, or does neither. */
+  cancel(request: Cancellation): Promise<CancelResult>;
   /** One page of the user's own bookings, newest first, and how many they have. */
   listForUser(
     userId: string,
@@ -84,6 +102,34 @@ function toRecord<T extends { totalPricePaise: bigint }>(row: T) {
 /** Prisma implementation. Only repositories talk to the database. */
 export function createBookingRepository(prisma: PrismaClient): BookingRepository {
   return {
+    cancel({ bookingId, userId, now }) {
+      return prisma.$transaction(async (tx) => {
+        // Every condition is part of the update, so of two simultaneous cancels
+        // only one can change the row, and the seats come back once.
+        const { count } = await tx.booking.updateMany({
+          where: { id: bookingId, userId, status: 'CONFIRMED', event: { startsAt: { gt: now } } },
+          data: { status: 'CANCELLED', cancelledAt: now },
+        });
+
+        // Filtered by user too: someone else's booking looks like no booking.
+        const row = await tx.booking.findFirst({
+          where: { id: bookingId, userId },
+          select: { ...bookingFields, eventId: true },
+        });
+
+        if (count === 0) {
+          const existing = row && { status: row.status, startsAt: row.event.startsAt };
+          return { booking: null, existing };
+        }
+        const { eventId, ...booking } = row!;
+        await tx.event.update({
+          where: { id: eventId },
+          data: { seatsAvailable: { increment: booking.tickets } },
+        });
+        return { booking: toRecord(booking) };
+      });
+    },
+
     async listForUser(userId, { skip, take }) {
       const where = { userId };
       // One snapshot for both queries, so the total always matches the page.
