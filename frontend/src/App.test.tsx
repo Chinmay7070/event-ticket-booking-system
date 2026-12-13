@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import { ADMIN, USER } from './test/fixtures';
-import { serveEvents, signedInAs } from './test/mocks';
+import { serveBookings, serveEvents, signedInAs } from './test/mocks';
 import { renderWithProviders } from './test/render';
 
 function renderApp(route: string, user?: object) {
@@ -10,6 +10,7 @@ function renderApp(route: string, user?: object) {
     signedInAs(user);
   }
   serveEvents(() => ({ events: [] }));
+  serveBookings(() => ({ bookings: [] }));
   return renderWithProviders(<App />, { route });
 }
 

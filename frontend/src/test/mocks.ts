@@ -32,3 +32,22 @@ export function serveEvents(respond: (url: URL) => { events: object[]; total?: n
   server.use(http.get(`${API}/api/events`, handler), http.get(`${API}/api/events/search`, handler));
   return requests;
 }
+
+/** Serves GET /api/bookings/me like serveEvents() does for events. */
+export function serveBookings(respond: (url: URL) => { bookings: object[]; total?: number }) {
+  const requests: URL[] = [];
+  server.use(
+    http.get(`${API}/api/bookings/me`, ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(url);
+      const { bookings, total = bookings.length } = respond(url);
+      const page = Number(url.searchParams.get('page'));
+      const pageSize = Number(url.searchParams.get('pageSize'));
+      return HttpResponse.json({
+        bookings,
+        pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+      });
+    }),
+  );
+  return requests;
+}
