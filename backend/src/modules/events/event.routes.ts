@@ -5,8 +5,10 @@ import { validate } from '../../middleware/validate.js';
 import type { EventController } from './event.controller.js';
 import {
   createEventSchema,
+  eventIdParamsSchema,
   listEventsQuerySchema,
   searchEventsQuerySchema,
+  updateEventSchema,
 } from './event.schemas.js';
 
 export interface EventRouterDependencies {
@@ -18,6 +20,7 @@ export interface EventRouterDependencies {
 export function createEventRouter({ controller, authenticate }: EventRouterDependencies): Router {
   const router = Router();
   const adminOnly = requireRole('ADMIN');
+  const validId = validate(eventIdParamsSchema, 'params');
 
   router.get('/', authenticate, validate(listEventsQuerySchema, 'query'), controller.search);
   router.get(
@@ -29,6 +32,14 @@ export function createEventRouter({ controller, authenticate }: EventRouterDepen
 
   // Order matters: who are you (401), may you (403), is the input valid (400).
   router.post('/', authenticate, adminOnly, validate(createEventSchema), controller.create);
+  router.put(
+    '/:id',
+    authenticate,
+    adminOnly,
+    validId,
+    validate(updateEventSchema),
+    controller.update,
+  );
 
   return router;
 }

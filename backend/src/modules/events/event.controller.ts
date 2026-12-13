@@ -1,11 +1,17 @@
 import type { RequestHandler } from 'express';
-import type { CreateEventInput, SearchEventsQuery } from './event.schemas.js';
+import type {
+  CreateEventInput,
+  EventIdParams,
+  SearchEventsQuery,
+  UpdateEventInput,
+} from './event.schemas.js';
 import type { EventService } from './event.service.js';
 
 export interface EventController {
   /** Serves both the list and the search: the list is a search with no filters. */
   search: RequestHandler;
   create: RequestHandler;
+  update: RequestHandler;
 }
 
 /** Thin HTTP layer: validate() has already parsed the input, the service holds the rules. */
@@ -20,6 +26,12 @@ export function createEventController(service: EventService): EventController {
     async create(req, res) {
       const event = await service.create(req.body as CreateEventInput);
       res.status(201).json(event);
+    },
+
+    async update(req, res) {
+      const { id } = req.params as EventIdParams;
+      const event = await service.update(id, req.body as UpdateEventInput);
+      res.status(200).json(event);
     },
   };
 }

@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { isUniqueViolation } from '../../shared/database/db-errors.js';
-import type { CreateEventInput, EventCategory } from './event.schemas.js';
+import type { CreateEventInput, EventCategory, UpdateEventInput } from './event.schemas.js';
 
 /** An event as the API returns it. Dates become ISO strings in the JSON response. */
 export interface EventRecord {
@@ -37,6 +37,8 @@ export interface PageRequest {
 export interface EventRepository {
   /** Throws DuplicateEventCodeError when the code is already used. */
   create(event: CreateEventInput): Promise<EventRecord>;
+  /** Returns null for an unknown id. Throws DuplicateEventCodeError like create(). */
+  update(id: string, changes: UpdateEventInput): Promise<EventRecord | null>;
   /** One page of matches sorted by start time then code, and the total number of matches. */
   search(
     criteria: EventSearchCriteria,
@@ -93,6 +95,11 @@ function toWhere(criteria: EventSearchCriteria): Prisma.EventWhereInput {
   };
 }
 
+/** code is the only unique column a client chooses, so a unique violation means it is taken. */
+function asDuplicateCode(error: unknown): unknown {
+  return isUniqueViolation(error) ? new DuplicateEventCodeError() : error;
+}
+
 /** Prisma implementation. Only repositories talk to the database. */
 export function createEventRepository(prisma: PrismaClient): EventRepository {
   return {
@@ -119,11 +126,21 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
       try {
         return await prisma.event.create({ data: event, select: eventFields });
       } catch (error) {
-        // code is the only unique column a client chooses, so this means it is taken.
-        if (isUniqueViolation(error)) {
-          throw new DuplicateEventCodeError();
-        }
-        throw error;
+        throw asDuplicateCode(error);
+      }
+    },
+
+    async update(id, changes) {
+      try {
+        // "Many" returns an empty list for an unknown id instead of throwing.
+        const [updated] = await prisma.event.updateManyAndReturn({
+          where: { id },
+          data: changes,
+          select: eventFields,
+        });
+        return updated ?? null;
+      } catch (error) {
+        throw asDuplicateCode(error);
       }
     },
   };

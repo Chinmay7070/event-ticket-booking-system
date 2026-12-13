@@ -126,3 +126,21 @@ export const searchEventsQuerySchema = z.preprocess(
 );
 
 export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
+
+/**
+ * Body of PUT /api/events/:id: any of the create fields, at least one. Seats
+ * are refused (not silently dropped): they change only through add-seats,
+ * bookings and cancellations, so the count stays consistent.
+ */
+export const updateEventSchema = createEventSchema
+  .omit({ seatsAvailable: true })
+  .partial()
+  .extend({
+    seatsAvailable: z.never('Seats cannot be changed here; use add-seats').optional(),
+  })
+  .refine((changes) => Object.keys(changes).length > 0, 'Send at least one field to change');
+
+export const eventIdParamsSchema = z.object({ id: z.uuid('Event id must be a valid UUID') });
+
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+export type EventIdParams = z.infer<typeof eventIdParamsSchema>;

@@ -2,7 +2,7 @@ import { AppError } from '../../shared/errors/app-error.js';
 import type { Clock } from '../../shared/utils/clock.js';
 import { DuplicateEventCodeError } from './event.repository.js';
 import type { EventRecord, EventRepository } from './event.repository.js';
-import type { CreateEventInput, SearchEventsQuery } from './event.schemas.js';
+import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.schemas.js';
 
 export interface EventPage {
   events: EventRecord[];
@@ -13,11 +13,24 @@ export interface EventService {
   create(input: CreateEventInput): Promise<EventRecord>;
   /** Upcoming events only. With no filters this is the plain event list. */
   search(query: SearchEventsQuery): Promise<EventPage>;
+  update(id: string, changes: UpdateEventInput): Promise<EventRecord>;
 }
 
 export interface EventServiceDependencies {
   events: EventRepository;
   clock: Clock;
+}
+
+const eventNotFound = () => AppError.notFound('Event not found', { code: 'EVENT_NOT_FOUND' });
+
+/** Turns the repository's duplicate-code error into the API's 409. */
+function rethrowAsHttpError(error: unknown): never {
+  if (error instanceof DuplicateEventCodeError) {
+    throw AppError.conflict('An event with this code already exists', {
+      code: 'EVENT_CODE_TAKEN',
+    });
+  }
+  throw error;
 }
 
 /** Business rules for events. */
@@ -52,13 +65,20 @@ export function createEventService({ events, clock }: EventServiceDependencies):
         // without a race between two requests.
         return await events.create(input);
       } catch (error) {
-        if (error instanceof DuplicateEventCodeError) {
-          throw AppError.conflict('An event with this code already exists', {
-            code: 'EVENT_CODE_TAKEN',
-          });
-        }
-        throw error;
+        rethrowAsHttpError(error);
       }
+    },
+
+    async update(id, changes) {
+      if (changes.startsAt) {
+        assertStartsInFuture(changes.startsAt);
+      }
+      // Bookings store their own price snapshot, so a new price leaves them alone.
+      const updated = await events.update(id, changes).catch(rethrowAsHttpError);
+      if (!updated) {
+        throw eventNotFound();
+      }
+      return updated;
     },
   };
 }
