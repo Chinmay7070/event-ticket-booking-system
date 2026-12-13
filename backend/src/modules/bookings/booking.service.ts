@@ -1,6 +1,8 @@
 import { AppError } from '../../shared/errors/app-error.js';
 import type { Clock } from '../../shared/utils/clock.js';
+import { invalidToken } from '../auth/auth.errors.js';
 import { eventAlreadyStarted, eventNotFound } from '../events/event.errors.js';
+import { UnknownUserError } from './booking.repository.js';
 import type { BookingRecord, BookingRepository } from './booking.repository.js';
 
 /** A booking as the API returns it. */
@@ -32,7 +34,12 @@ export function createBookingService({
   return {
     async book(userId, eventId, tickets) {
       const now = clock.now();
-      const result = await bookings.book({ userId, eventId, tickets, now });
+      const result = await bookings
+        .book({ userId, eventId, tickets, now })
+        .catch((error: unknown) => {
+          // A valid token whose account is gone, the same answer /me gives.
+          throw error instanceof UnknownUserError ? invalidToken() : error;
+        });
       if (result.booking) {
         return toView(result.booking, now);
       }

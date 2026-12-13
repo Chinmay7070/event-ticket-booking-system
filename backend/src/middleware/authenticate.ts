@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import type { AuthUser } from '../modules/auth/auth.types.js';
 import type { TokenService } from '../modules/auth/token-service.js';
 import { AppError } from '../shared/errors/app-error.js';
@@ -44,4 +44,15 @@ export function createAuthenticate(tokens: Pick<TokenService, 'verify'>): Reques
     }
     next();
   };
+}
+
+/**
+ * The signed-in user of a protected route. Throws a 401 when there is none, so
+ * a route mounted without authenticate() fails closed.
+ */
+export function authenticatedUser(req: Request): AuthUser {
+  if (!req.user) {
+    throw AppError.unauthorized('Authentication required');
+  }
+  return req.user;
 }

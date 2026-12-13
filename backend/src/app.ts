@@ -10,6 +10,8 @@ import { notFoundHandler } from './middleware/not-found.js';
 import { createAuthModule } from './modules/auth/auth.module.js';
 import { createUserRepository } from './modules/auth/user.repository.js';
 import type { UserRepository } from './modules/auth/user.repository.js';
+import { createBookingsModule } from './modules/bookings/booking.module.js';
+import { createBookingRepository } from './modules/bookings/booking.repository.js';
 import { createEventRepository } from './modules/events/event.repository.js';
 import { createEventsModule } from './modules/events/event.module.js';
 import { getPrisma } from './shared/database/prisma.js';
@@ -65,6 +67,14 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     authenticate: auth.authenticate,
   });
   app.use('/api/events', events.router);
+
+  // Booking routes span /api/events/:id/book and /api/bookings, so they mount at /api.
+  const bookings = createBookingsModule({
+    bookings: createBookingRepository(getPrisma()),
+    clock: systemClock,
+    authenticate: auth.authenticate,
+  });
+  app.use('/api', bookings.router);
 
   // Order matters: unknown routes first, then the central error handler last.
   app.use(notFoundHandler);

@@ -1,3 +1,5 @@
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { isForeignKeyViolation } from '../../shared/database/db-errors.js';
 import type { EventCategory } from '../events/event.schemas.js';
 
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
@@ -39,6 +41,87 @@ export type BookResult =
 
 /** What the bookings service needs from storage. Unit tests pass a fake. */
 export interface BookingRepository {
-  /** Takes the seats and stores the booking atomically, or does neither. */
+  /**
+   * Takes the seats and stores the booking atomically, or does neither.
+   * Throws UnknownUserError when the user no longer exists.
+   */
   book(request: NewBooking): Promise<BookResult>;
+}
+
+/** Raised when a booking would belong to a user that no longer exists. */
+export class UnknownUserError extends Error {
+  constructor() {
+    super('The user does not exist');
+    this.name = 'UnknownUserError';
+  }
+}
+
+/** The columns that make up a BookingRecord. */
+const bookingFields = {
+  id: true,
+  tickets: true,
+  unitPricePaise: true,
+  totalPricePaise: true,
+  status: true,
+  bookedAt: true,
+  cancelledAt: true,
+  event: {
+    select: { id: true, code: true, name: true, venue: true, category: true, startsAt: true },
+  },
+} as const;
+
+/** The total is a BIGINT column. Its largest value (1e11) is exact as a number. */
+function toRecord<T extends { totalPricePaise: bigint }>(row: T) {
+  return { ...row, totalPricePaise: Number(row.totalPricePaise) };
+}
+
+/** Prisma implementation. Only repositories talk to the database. */
+export function createBookingRepository(prisma: PrismaClient): BookingRepository {
+  return {
+    async book({ userId, eventId, tickets, now }) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          // Check and take the seats in one statement. Postgres re-checks the
+          // condition after waiting for a concurrent booking, so seats cannot
+          // be oversold. The row stays locked until this transaction ends.
+          const { count } = await tx.event.updateMany({
+            where: { id: eventId, seatsAvailable: { gte: tickets }, startsAt: { gt: now } },
+            data: { seatsAvailable: { decrement: tickets } },
+          });
+          if (count === 0) {
+            const event = await tx.event.findUnique({
+              where: { id: eventId },
+              select: { startsAt: true, seatsAvailable: true },
+            });
+            return { booking: null, event };
+          }
+
+          // Read under our row lock: the price cannot change before we commit.
+          const { ticketPricePaise } = await tx.event.findUniqueOrThrow({
+            where: { id: eventId },
+            select: { ticketPricePaise: true },
+          });
+          const row = await tx.booking.create({
+            data: {
+              userId,
+              eventId,
+              tickets,
+              unitPricePaise: ticketPricePaise,
+              totalPricePaise: BigInt(ticketPricePaise) * BigInt(tickets),
+              status: 'CONFIRMED',
+              bookedAt: now,
+            },
+            select: bookingFields,
+          });
+          return { booking: toRecord(row) };
+        });
+      } catch (error) {
+        // The event row is locked by us, so the missing parent can only be the user.
+        if (isForeignKeyViolation(error)) {
+          throw new UnknownUserError();
+        }
+        throw error;
+      }
+    },
+  };
 }
