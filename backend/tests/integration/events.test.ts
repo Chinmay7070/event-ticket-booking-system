@@ -198,3 +198,55 @@ describe('DELETE /api/events/:id', () => {
     expect(malformed.status).toBe(400);
   });
 });
+
+describe('POST /api/events/:id/add-seats', () => {
+  const addSeats = (id: string, body: object) =>
+    asAdmin('post', `/api/events/${id}/add-seats`).send(body);
+
+  it('answers 200 with the event and the new seat count', async () => {
+    const event = await createEvent(prisma, { seatsAvailable: 10 });
+
+    const response = await addSeats(event.id, { seats: 50 });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ id: event.id, seatsAvailable: 60 });
+  });
+
+  it('loses no seats when several requests arrive at once', async () => {
+    const event = await createEvent(prisma, { seatsAvailable: 0 });
+
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () => addSeats(event.id, { seats: 3 })),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual(Array(10).fill(200));
+    const stored = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(stored.seatsAvailable).toBe(30);
+  });
+
+  it('answers 409 EVENT_ALREADY_STARTED and leaves the count alone', async () => {
+    const event = await createEvent(prisma, {
+      startsAt: new Date(Date.now() - 60_000),
+      seatsAvailable: 10,
+    });
+
+    const response = await addSeats(event.id, { seats: 5 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_ALREADY_STARTED');
+    const stored = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(stored.seatsAvailable).toBe(10);
+  });
+
+  it('answers 404 for an unknown id and 400 for an invalid number of seats', async () => {
+    const event = await createEvent(prisma);
+
+    const unknown = await addSeats(UNKNOWN_ID, { seats: 5 });
+    const invalid = await addSeats(event.id, { seats: 0 });
+
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe('EVENT_NOT_FOUND');
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error.details).toEqual([expect.objectContaining({ path: 'seats' })]);
+  });
+});

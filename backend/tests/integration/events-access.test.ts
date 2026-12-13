@@ -52,6 +52,13 @@ const ENDPOINTS: {
     path: (id) => `/api/events/${id}`,
     adminOnly: true,
   },
+  {
+    label: 'POST /api/events/:id/add-seats',
+    method: 'post',
+    path: (id) => `/api/events/${id}/add-seats`,
+    body: { seats: 5 },
+    adminOnly: true,
+  },
 ];
 
 beforeEach(async () => {
