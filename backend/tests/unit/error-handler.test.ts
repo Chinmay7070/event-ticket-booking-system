@@ -75,6 +75,18 @@ describe('error handler', () => {
     expect(logger.error).toHaveBeenCalledTimes(1);
   });
 
+  it('does not take a status from an error that is not meant for clients', async () => {
+    // For example a failed call to another service that carries its own status.
+    const { app } = buildApp(() => {
+      throw Object.assign(new Error('upstream said no'), { status: 401 });
+    });
+
+    const response = await request(app).get('/boom');
+
+    expect(response.status).toBe(500);
+    expect(response.body.error.code).toBe('INTERNAL_ERROR');
+  });
+
   it('does not leak a stack trace in production', async () => {
     const original = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';

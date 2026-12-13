@@ -68,3 +68,40 @@ describe('JSON body handling', () => {
     expect(response.body.error.message).toBe('Request body is not valid JSON');
   });
 });
+
+/** Errors the body parser raises itself are the client's fault, so they stay 4xx. */
+describe('request bodies the parser cannot read', () => {
+  const post = () =>
+    request(buildApp()).post('/api/anything').set('Content-Type', 'application/json');
+
+  it('answers 415 for an unsupported charset', async () => {
+    const response = await request(buildApp())
+      .post('/api/anything')
+      .set('Content-Type', 'application/json; charset=latin1')
+      .send('{}');
+
+    expect(response.status).toBe(415);
+    expect(response.body).toEqual({
+      error: {
+        code: 'UNSUPPORTED_MEDIA_TYPE',
+        message: 'Unsupported charset or content encoding',
+      },
+    });
+  });
+
+  it('answers 415 for an unsupported content encoding', async () => {
+    const response = await post().set('Content-Encoding', 'compress').send('{}');
+
+    expect(response.status).toBe(415);
+    expect(response.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('keeps the 400 status of a body that does not match its declared encoding', async () => {
+    const response = await post().set('Content-Encoding', 'gzip').send('{}');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: { code: 'BAD_REQUEST', message: 'The request body could not be read' },
+    });
+  });
+});
