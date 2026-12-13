@@ -55,3 +55,39 @@ describe('book', () => {
     );
   });
 });
+
+describe('listMine', () => {
+  it("asks for one page of the caller's bookings and reports the totals", async () => {
+    const { bookings, service } = setup();
+    vi.mocked(bookings.listForUser).mockResolvedValueOnce({ bookings: [], total: 25 });
+
+    const result = await service.listMine('user-1', { page: 2, pageSize: 10 });
+
+    expect(bookings.listForUser).toHaveBeenCalledWith('user-1', { skip: 10, take: 10 });
+    expect(result).toEqual({
+      bookings: [],
+      pagination: { page: 2, pageSize: 10, total: 25, totalPages: 3 },
+    });
+  });
+
+  it('allows cancelling only a confirmed booking for an event that has not started', async () => {
+    const { bookings, service } = setup();
+    const later = new Date(NOW.getTime() + 1000);
+    vi.mocked(bookings.listForUser).mockResolvedValueOnce({
+      bookings: [
+        bookingRecord({ id: 'upcoming' }, later),
+        bookingRecord({ id: 'starting-now' }, NOW),
+        bookingRecord({ id: 'cancelled', status: 'CANCELLED', cancelledAt: NOW }, later),
+      ],
+      total: 3,
+    });
+
+    const result = await service.listMine('user-1', { page: 1, pageSize: 20 });
+
+    expect(result.bookings.map(({ id, canCancel }) => [id, canCancel])).toEqual([
+      ['upcoming', true],
+      ['starting-now', false],
+      ['cancelled', false],
+    ]);
+  });
+});

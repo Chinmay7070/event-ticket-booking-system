@@ -36,5 +36,6 @@ export function bookingRecord(
 export function createFakeBookingRepository(): BookingRepository {
   return {
     book: vi.fn(async () => ({ booking: bookingRecord() })),
+    listForUser: vi.fn(async () => ({ bookings: [bookingRecord()], total: 1 })),
   };
 }
