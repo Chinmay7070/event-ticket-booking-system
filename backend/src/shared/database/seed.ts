@@ -5,7 +5,8 @@ import type { EventCategory, PrismaClient } from '../../generated/prisma/client.
 /** Default bcrypt cost, matching the BCRYPT_SALT_ROUNDS default in the app config. */
 const DEFAULT_SALT_ROUNDS = 12;
 const MIN_ADMIN_PASSWORD_LENGTH = 12;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** India is UTC+05:30 all year, so a fixed offset is exact. */
+const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 // Seeding is the only way to create an admin. Users cannot register as one.
 
@@ -80,8 +81,10 @@ interface DemoEvent {
   name: string;
   venue: string;
   category: EventCategory;
-  /** How many days after "now" the event starts. */
+  /** How many days after today (the date in India) the event starts. */
   startsInDays: number;
+  /** Wall-clock time in India. */
+  startsAtTime: '18:30' | '19:30';
   ticketPricePaise: number;
   seatsAvailable: number;
 }
@@ -94,6 +97,7 @@ const DEMO_EVENTS: readonly DemoEvent[] = [
     venue: 'Jio World Garden, Mumbai',
     category: 'CONCERT',
     startsInDays: 14,
+    startsAtTime: '19:30',
     ticketPricePaise: 250_000,
     seatsAvailable: 500,
   },
@@ -103,6 +107,7 @@ const DEMO_EVENTS: readonly DemoEvent[] = [
     venue: 'Phoenix Courtyard, Bengaluru',
     category: 'CONCERT',
     startsInDays: 28,
+    startsAtTime: '19:30',
     ticketPricePaise: 150_000,
     seatsAvailable: 180,
   },
@@ -112,6 +117,7 @@ const DEMO_EVENTS: readonly DemoEvent[] = [
     venue: 'International Convention Centre, Hyderabad',
     category: 'CONFERENCE',
     startsInDays: 35,
+    startsAtTime: '18:30',
     ticketPricePaise: 499_900,
     seatsAvailable: 300,
   },
@@ -121,6 +127,7 @@ const DEMO_EVENTS: readonly DemoEvent[] = [
     venue: 'Marina Stadium, Chennai',
     category: 'SPORTS',
     startsInDays: 21,
+    startsAtTime: '18:30',
     ticketPricePaise: 120_000,
     seatsAvailable: 2_000,
   },
@@ -131,6 +138,7 @@ const DEMO_EVENTS: readonly DemoEvent[] = [
     venue: 'Salt Lake Arena, Kolkata',
     category: 'SPORTS',
     startsInDays: 10,
+    startsAtTime: '18:30',
     ticketPricePaise: 80_000,
     seatsAvailable: 0,
   },
@@ -140,10 +148,19 @@ const DEMO_EVENTS: readonly DemoEvent[] = [
     venue: 'Riverside Theatre, Pune',
     category: 'THEATRE',
     startsInDays: 7,
+    startsAtTime: '19:30',
     ticketPricePaise: 60_000,
     seatsAvailable: 120,
   },
 ];
+
+/** The given time of day in India, `daysAhead` days after India's date at `now`. */
+function eveningInIndia(now: Date, daysAhead: number, time: string): Date {
+  const today = new Date(now.getTime() + INDIA_OFFSET_MS).toISOString().slice(0, 10);
+  const start = new Date(`${today}T${time}:00+05:30`);
+  start.setUTCDate(start.getUTCDate() + daysAhead);
+  return start;
+}
 
 /**
  * Upserts the demo events by code, with start dates relative to `now`.
@@ -160,11 +177,11 @@ export async function seedDemoEvents(
   });
   const existingCodes = new Set(existing.map((event) => event.code));
 
-  for (const { startsInDays, ...event } of DEMO_EVENTS) {
+  for (const { startsInDays, startsAtTime, ...event } of DEMO_EVENTS) {
     await prisma.event.upsert({
       where: { code: event.code },
       update: {},
-      create: { ...event, startsAt: new Date(now.getTime() + startsInDays * DAY_MS) },
+      create: { ...event, startsAt: eveningInIndia(now, startsInDays, startsAtTime) },
     });
   }
 
