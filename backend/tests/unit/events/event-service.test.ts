@@ -29,6 +29,13 @@ function setup() {
       updatedAt: NOW,
     })),
     search: vi.fn(async () => ({ events: [], total: 0 })),
+    update: vi.fn(async (id: string, changes: Partial<CreateEventInput>) => ({
+      ...input,
+      ...changes,
+      id,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })),
   };
   return { events, service: createEventService({ events, clock: fixedClock }) };
 }
@@ -89,6 +96,46 @@ describe('search', () => {
     expect(result).toEqual({
       events: [],
       pagination: { page: 1, pageSize: 20, total: 41, totalPages: 3 },
+    });
+  });
+});
+
+describe('update', () => {
+  it('applies the changes and returns the updated event', async () => {
+    const { events, service } = setup();
+
+    const updated = await service.update('event-1', { ticketPricePaise: 99 });
+
+    expect(events.update).toHaveBeenCalledWith('event-1', { ticketPricePaise: 99 });
+    expect(updated.ticketPricePaise).toBe(99);
+  });
+
+  it('rejects a new start time that is not in the future', async () => {
+    const { events, service } = setup();
+
+    await expect(service.update('event-1', { startsAt: NOW })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(events.update).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 EVENT_NOT_FOUND for an unknown id', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.update).mockResolvedValueOnce(null);
+
+    await expect(service.update('missing', { name: 'New' })).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+  });
+
+  it('answers 409 EVENT_CODE_TAKEN when the new code belongs to another event', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.update).mockRejectedValueOnce(new DuplicateEventCodeError());
+
+    await expect(service.update('event-1', { code: 'TAKEN' })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EVENT_CODE_TAKEN',
     });
   });
 });

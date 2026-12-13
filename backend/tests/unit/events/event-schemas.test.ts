@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   createEventSchema,
+  eventIdParamsSchema,
   listEventsQuerySchema,
   searchEventsQuerySchema,
+  updateEventSchema,
 } from '../../../src/modules/events/event.schemas.js';
 
 const valid = {
@@ -139,5 +141,33 @@ describe('list and search query schemas', () => {
       'from',
     ]);
     expect(failedParams({ minPricePaise: '200', maxPricePaise: '100' })).toEqual(['minPricePaise']);
+  });
+});
+
+describe('updateEventSchema', () => {
+  const failed = (body: unknown) =>
+    updateEventSchema.safeParse(body).error?.issues.map((i) => i.path.join('.'));
+
+  it('accepts any one field, normalised like on create', () => {
+    expect(updateEventSchema.parse({ code: ' new-1 ' })).toEqual({ code: 'NEW-1' });
+    expect(failed({ name: 'A' })).toEqual(['name']);
+  });
+
+  it('needs at least one field it knows', () => {
+    expect(failed({})).toEqual(['']);
+    expect(failed({ colour: 'red' })).toEqual(['']);
+  });
+
+  it('refuses seatsAvailable instead of silently ignoring it', () => {
+    expect(failed({ name: 'New name', seatsAvailable: 5 })).toEqual(['seatsAvailable']);
+  });
+});
+
+describe('eventIdParamsSchema', () => {
+  it('accepts only a UUID', () => {
+    expect(
+      eventIdParamsSchema.safeParse({ id: '5f1c2f9e-3a77-4a52-9d1e-0c2b7a1d9e11' }).success,
+    ).toBe(true);
+    expect(eventIdParamsSchema.safeParse({ id: '42' }).success).toBe(false);
   });
 });
