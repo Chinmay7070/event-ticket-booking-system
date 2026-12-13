@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { PlaceholderPage } from './components/PlaceholderPage';
+import { AdminPage } from './features/admin/AdminPage';
 import { AdminRoute, ProtectedRoute } from './features/auth/guards';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
@@ -19,10 +20,7 @@ export function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/bookings" element={<BookingsPage />} />
           <Route element={<AdminRoute />}>
-            <Route
-              path="/admin"
-              element={<PlaceholderPage title="Admin" note="Event management is coming soon." />}
-            />
+            <Route path="/admin" element={<AdminPage />} />
           </Route>
           <Route
             path="*"

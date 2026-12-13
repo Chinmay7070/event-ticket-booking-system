@@ -80,6 +80,59 @@
     @apply border-ink hover:bg-ink hover:text-paper disabled:border-line disabled:text-muted inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-5 font-bold transition-colors disabled:cursor-not-allowed disabled:hover:bg-transparent;
   }
 
+  .row-action {
+    @apply min-h-11 cursor-pointer font-bold underline underline-offset-4;
+  }
+
+  /* The admin's events: a table on wide screens, a stack of cards on narrow ones. */
+  .admin-table {
+    @apply w-full text-left;
+
+    & th,
+    & td {
+      @apply px-3 py-3;
+    }
+
+    & th {
+      @apply text-muted text-sm;
+    }
+
+    @variant max-lg {
+      display: block;
+
+      & thead {
+        @apply sr-only;
+      }
+
+      & tbody,
+      & tr,
+      & td {
+        display: block;
+      }
+
+      & tr {
+        @apply border-line mb-4 rounded-2xl border bg-white p-2 shadow-sm;
+      }
+
+      & td {
+        @apply flex items-center justify-between gap-4 py-2 text-right;
+      }
+
+      & td::before {
+        content: attr(data-label);
+        @apply text-muted shrink-0 text-left text-sm font-bold;
+      }
+    }
+
+    @variant lg {
+      @apply border-line overflow-hidden rounded-2xl border bg-white;
+
+      & tbody tr {
+        @apply border-line border-t;
+      }
+    }
+  }
+
   .field-label {
     @apply mb-1 block text-sm font-bold;
   }

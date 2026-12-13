@@ -63,7 +63,7 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
 
   return createPortal(
     <div
-      className="bg-ink/60 fixed inset-0 z-40 flex items-end justify-center overflow-y-auto sm:items-center sm:p-4"
+      className="bg-ink/60 fixed inset-0 z-40 flex flex-col items-center overflow-y-auto sm:p-4"
       // A press that starts on the backdrop itself, not one dragged out of the panel.
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
@@ -72,7 +72,7 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className="bg-paper w-full max-w-md rounded-t-3xl p-6 shadow-xl sm:rounded-3xl"
+        className="bg-paper mt-auto w-full max-w-md shrink-0 rounded-t-3xl p-6 shadow-xl sm:my-auto sm:rounded-3xl"
       >
         {children}
       </div>
