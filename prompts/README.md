@@ -17,8 +17,7 @@ report come after that point, so they are not in it.
 
 ## claude.ai chats
 
-- Planning chat 1: _share link to be added_
-- Planning chat 2: _share link to be added_
+The claude.ai planning chats described in the README are not included in this folder.
 
 ## Redactions
 
