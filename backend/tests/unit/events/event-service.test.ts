@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   DuplicateEventCodeError,
+  EventHasBookingsError,
   type EventRecord,
   type EventRepository,
 } from '../../../src/modules/events/event.repository.js';
@@ -29,6 +30,7 @@ function setup() {
       updatedAt: NOW,
     })),
     search: vi.fn(async () => ({ events: [], total: 0 })),
+    remove: vi.fn(async () => true),
     update: vi.fn(async (id: string, changes: Partial<CreateEventInput>) => ({
       ...input,
       ...changes,
@@ -136,6 +138,36 @@ describe('update', () => {
     await expect(service.update('event-1', { code: 'TAKEN' })).rejects.toMatchObject({
       statusCode: 409,
       code: 'EVENT_CODE_TAKEN',
+    });
+  });
+});
+
+describe('remove', () => {
+  it('deletes the event', async () => {
+    const { events, service } = setup();
+
+    await service.remove('event-1');
+
+    expect(events.remove).toHaveBeenCalledWith('event-1');
+  });
+
+  it('answers 404 EVENT_NOT_FOUND for an unknown id', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.remove).mockResolvedValueOnce(false);
+
+    await expect(service.remove('missing')).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+  });
+
+  it('answers 409 EVENT_HAS_BOOKINGS when bookings still point at the event', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.remove).mockRejectedValueOnce(new EventHasBookingsError());
+
+    await expect(service.remove('event-1')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EVENT_HAS_BOOKINGS',
     });
   });
 });
