@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { disconnectPrisma, getPrisma } from '../../src/shared/database/prisma.js';
-import { createEvent, createUser } from '../helpers/builders.js';
+import { bookingData, createEvent, createUser } from '../helpers/builders.js';
 import { resetDatabase } from '../helpers/database.js';
 import { bearer } from '../helpers/events-http.js';
 
@@ -149,13 +149,70 @@ describe('POST /api/events/:id/book', () => {
   });
 });
 
-describe('bookings access control', () => {
-  it.each([['post', `/api/events/${UNKNOWN_ID}/book`]] as const)(
-    '%s %s answers 401 without a token',
-    async (method, path) => {
-      const response = await request(app)[method](path).send({ tickets: 1 });
+describe('GET /api/bookings/me', () => {
+  const myBookings = (query: Record<string, string> = {}) =>
+    request(app).get('/api/bookings/me').query(query).set('Authorization', bearer('USER', userId));
 
-      expect(response.status).toBe(401);
-    },
-  );
+  /** A booking of `owner` made `minutesAgo`, for an event starting at `startsAt`. */
+  async function seedBooking(owner: string, minutesAgo: number, startsAt?: Date) {
+    const event = await createEvent(prisma, startsAt ? { startsAt } : {});
+    return prisma.booking.create({
+      data: bookingData(owner, event.id, {
+        bookedAt: new Date(Date.now() - minutesAgo * 60_000),
+      }),
+    });
+  }
+
+  it("returns only the caller's bookings, newest first, with canCancel", async () => {
+    const older = await seedBooking(userId, 60, past());
+    const newer = await seedBooking(userId, 5);
+    await seedBooking((await createUser(prisma)).id, 1);
+
+    const response = await myBookings();
+
+    expect(response.status).toBe(200);
+    expect(response.body.pagination).toEqual({ page: 1, pageSize: 20, total: 2, totalPages: 1 });
+    expect(
+      response.body.bookings.map((b: { id: string; canCancel: boolean }) => [b.id, b.canCancel]),
+    ).toEqual([
+      [newer.id, true],
+      [older.id, false],
+    ]);
+    expect(Object.keys(response.body.bookings[0]).sort()).toEqual(
+      [
+        'bookedAt',
+        'canCancel',
+        'cancelledAt',
+        'event',
+        'id',
+        'status',
+        'tickets',
+        'totalPricePaise',
+        'unitPricePaise',
+      ].sort(),
+    );
+    expect(response.body.bookings[0].totalPricePaise).toBe(100_000);
+  });
+
+  it('returns one page at a time', async () => {
+    const oldest = await seedBooking(userId, 30);
+    await seedBooking(userId, 20);
+    await seedBooking(userId, 10);
+
+    const response = await myBookings({ page: '2', pageSize: '2' });
+
+    expect(response.body.bookings.map((b: { id: string }) => b.id)).toEqual([oldest.id]);
+    expect(response.body.pagination).toEqual({ page: 2, pageSize: 2, total: 3, totalPages: 2 });
+  });
+});
+
+describe('bookings access control', () => {
+  it.each([
+    ['post', `/api/events/${UNKNOWN_ID}/book`],
+    ['get', '/api/bookings/me'],
+  ] as const)('%s %s answers 401 without a token', async (method, path) => {
+    const response = await request(app)[method](path).send({ tickets: 1 });
+
+    expect(response.status).toBe(401);
+  });
 });
