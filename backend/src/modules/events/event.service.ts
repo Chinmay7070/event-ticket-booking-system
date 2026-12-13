@@ -1,5 +1,6 @@
 import { AppError } from '../../shared/errors/app-error.js';
 import type { Clock } from '../../shared/utils/clock.js';
+import { eventAlreadyStarted, eventNotFound } from './event.errors.js';
 import { DuplicateEventCodeError, EventHasBookingsError } from './event.repository.js';
 import type { EventRecord, EventRepository } from './event.repository.js';
 import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.schemas.js';
@@ -23,8 +24,6 @@ export interface EventServiceDependencies {
   clock: Clock;
 }
 
-const eventNotFound = () => AppError.notFound('Event not found', { code: 'EVENT_NOT_FOUND' });
-
 /** Turns the repository's duplicate-code error into the API's 409. */
 function rethrowAsHttpError(error: unknown): never {
   if (error instanceof DuplicateEventCodeError) {
@@ -39,9 +38,7 @@ function rethrowAsHttpError(error: unknown): never {
 export function createEventService({ events, clock }: EventServiceDependencies): EventService {
   /** Why a write that only applies to upcoming events changed nothing. */
   async function whyNotUpdated(id: string): Promise<AppError> {
-    return (await events.exists(id))
-      ? AppError.conflict('This event has already started', { code: 'EVENT_ALREADY_STARTED' })
-      : eventNotFound();
+    return (await events.exists(id)) ? eventAlreadyStarted() : eventNotFound();
   }
 
   /** Same 400 shape as a schema failure, so the client handles both alike. */
