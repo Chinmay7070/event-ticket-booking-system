@@ -156,3 +156,45 @@ describe('PUT /api/events/:id', () => {
     expect(seats.body.error.details).toEqual([expect.objectContaining({ path: 'seatsAvailable' })]);
   });
 });
+
+describe('DELETE /api/events/:id', () => {
+  const remove = (id: string) => asAdmin('delete', `/api/events/${id}`);
+
+  it('answers 204 with no body and removes the event', async () => {
+    const event = await createEvent(prisma);
+
+    const response = await remove(event.id);
+
+    expect(response.status).toBe(204);
+    expect(response.text).toBe('');
+    await expect(prisma.event.count()).resolves.toBe(0);
+  });
+
+  it('answers 409 EVENT_HAS_BOOKINGS, even if the only booking was cancelled', async () => {
+    const event = await createEvent(prisma);
+    const user = await createUser(prisma);
+    await prisma.booking.create({
+      data: bookingData(user.id, event.id, { status: 'CANCELLED', cancelledAt: new Date() }),
+    });
+
+    const response = await remove(event.id);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: {
+        code: 'EVENT_HAS_BOOKINGS',
+        message: 'This event has bookings, so it cannot be deleted',
+      },
+    });
+    await expect(prisma.event.count()).resolves.toBe(1);
+  });
+
+  it('answers 404 for an unknown id and 400 for a malformed one', async () => {
+    const unknown = await remove(UNKNOWN_ID);
+    const malformed = await remove('42');
+
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe('EVENT_NOT_FOUND');
+    expect(malformed.status).toBe(400);
+  });
+});
