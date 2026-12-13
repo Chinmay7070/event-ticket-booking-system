@@ -1,6 +1,6 @@
 import { AppError } from '../../shared/errors/app-error.js';
 import type { Clock } from '../../shared/utils/clock.js';
-import { DuplicateEventCodeError } from './event.repository.js';
+import { DuplicateEventCodeError, EventHasBookingsError } from './event.repository.js';
 import type { EventRecord, EventRepository } from './event.repository.js';
 import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.schemas.js';
 
@@ -14,6 +14,7 @@ export interface EventService {
   /** Upcoming events only. With no filters this is the plain event list. */
   search(query: SearchEventsQuery): Promise<EventPage>;
   update(id: string, changes: UpdateEventInput): Promise<EventRecord>;
+  remove(id: string): Promise<void>;
 }
 
 export interface EventServiceDependencies {
@@ -79,6 +80,23 @@ export function createEventService({ events, clock }: EventServiceDependencies):
         throw eventNotFound();
       }
       return updated;
+    },
+
+    async remove(id) {
+      let removed: boolean;
+      try {
+        removed = await events.remove(id);
+      } catch (error) {
+        if (error instanceof EventHasBookingsError) {
+          throw AppError.conflict('This event has bookings, so it cannot be deleted', {
+            code: 'EVENT_HAS_BOOKINGS',
+          });
+        }
+        throw error;
+      }
+      if (!removed) {
+        throw eventNotFound();
+      }
     },
   };
 }

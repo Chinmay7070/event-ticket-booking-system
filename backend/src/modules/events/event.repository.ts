@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
-import { isUniqueViolation } from '../../shared/database/db-errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../shared/database/db-errors.js';
 import type { CreateEventInput, EventCategory, UpdateEventInput } from './event.schemas.js';
 
 /** An event as the API returns it. Dates become ISO strings in the JSON response. */
@@ -39,6 +39,8 @@ export interface EventRepository {
   create(event: CreateEventInput): Promise<EventRecord>;
   /** Returns null for an unknown id. Throws DuplicateEventCodeError like create(). */
   update(id: string, changes: UpdateEventInput): Promise<EventRecord | null>;
+  /** Returns false for an unknown id. Throws EventHasBookingsError when bookings exist. */
+  remove(id: string): Promise<boolean>;
   /** One page of matches sorted by start time then code, and the total number of matches. */
   search(
     criteria: EventSearchCriteria,
@@ -51,6 +53,14 @@ export class DuplicateEventCodeError extends Error {
   constructor() {
     super('An event with this code already exists');
     this.name = 'DuplicateEventCodeError';
+  }
+}
+
+/** Raised when a booking still references the event being deleted. */
+export class EventHasBookingsError extends Error {
+  constructor() {
+    super('The event has bookings');
+    this.name = 'EventHasBookingsError';
   }
 }
 
@@ -141,6 +151,20 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
         return updated ?? null;
       } catch (error) {
         throw asDuplicateCode(error);
+      }
+    },
+
+    async remove(id) {
+      try {
+        const { count } = await prisma.event.deleteMany({ where: { id } });
+        return count > 0;
+      } catch (error) {
+        // The bookings foreign key is ON DELETE RESTRICT. Letting it decide means
+        // a booking made a moment ago cannot slip past a "has bookings?" check.
+        if (isForeignKeyViolation(error)) {
+          throw new EventHasBookingsError();
+        }
+        throw error;
       }
     },
   };

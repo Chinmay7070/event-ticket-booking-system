@@ -12,6 +12,7 @@ export interface EventController {
   search: RequestHandler;
   create: RequestHandler;
   update: RequestHandler;
+  remove: RequestHandler;
 }
 
 /** Thin HTTP layer: validate() has already parsed the input, the service holds the rules. */
@@ -32,6 +33,12 @@ export function createEventController(service: EventService): EventController {
       const { id } = req.params as EventIdParams;
       const event = await service.update(id, req.body as UpdateEventInput);
       res.status(200).json(event);
+    },
+
+    async remove(req, res) {
+      const { id } = req.params as EventIdParams;
+      await service.remove(id);
+      res.status(204).end();
     },
   };
 }

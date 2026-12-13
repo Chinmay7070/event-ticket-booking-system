@@ -40,6 +40,7 @@ export function createEventRouter({ controller, authenticate }: EventRouterDepen
     validate(updateEventSchema),
     controller.update,
   );
+  router.delete('/:id', authenticate, adminOnly, validId, controller.remove);
 
   return router;
 }
