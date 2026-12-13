@@ -187,3 +187,11 @@ describe('addSeatsSchema', () => {
     ]);
   });
 });
+
+describe('NUL characters, which Postgres cannot store', () => {
+  it('are rejected in event text and search filters, not passed to the database', () => {
+    expect(failedFields({ name: 'ab\u0000c' })).toEqual(['name']);
+    expect(failedFields({ venue: 'ab\u0000c' })).toEqual(['venue']);
+    expect(failedParams({ name: '\u0000', venue: 'a\u0000' })).toEqual(['name', 'venue']);
+  });
+});

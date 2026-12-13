@@ -168,3 +168,9 @@ describe('loginSchema', () => {
     expect(loginSchema.parse({ ...credentials, password: ' pw ' }).password).toBe(' pw ');
   });
 });
+
+describe('registerSchema and NUL characters', () => {
+  it('rejects a name that Postgres could not store', () => {
+    expect(failedFields(registerSchema, { ...valid, name: 'As\u0000ha' })).toEqual(['name']);
+  });
+});
