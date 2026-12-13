@@ -1,19 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { DESKTOP, expectNoSidewaysScroll, PHONE, snapshot } from './helpers';
 
-/** Set SCREENSHOT_DIR to also save pictures of each step. */
-async function snapshot(page: Page, name: string, { fullPage = true } = {}) {
-  const directory = process.env.SCREENSHOT_DIR;
-  if (directory) {
-    await page.screenshot({ path: `${directory}/${name}.png`, fullPage });
-  }
-}
-
-const fitsTheScreen = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-
-test('a new visitor registers, filters the events and books two tickets', async ({ page }) => {
+test('a new visitor registers, books two tickets and cancels them', async ({ page }) => {
   // The app is behind login.
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
@@ -66,15 +55,36 @@ test('a new visitor registers, filters the events and books two tickets', async 
   await expect(seats).toHaveText(`${before - 2} seats left`);
   await snapshot(page, '5-booked');
 
-  // The smallest screen we support.
-  await page.setViewportSize({ width: 360, height: 740 });
+  // The dashboard on a phone, including that nothing covers the next booking.
+  await page.setViewportSize(PHONE);
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByRole('article').nth(1)).toBeVisible();
-  expect(await fitsTheScreen(page)).toBe(true);
+  await expectNoSidewaysScroll(page);
   await snapshot(page, '6-mobile-dashboard');
   await page.getByRole('article').getByRole('button', { disabled: false }).first().click();
-  expect(await fitsTheScreen(page)).toBe(true);
+  await expectNoSidewaysScroll(page);
   await snapshot(page, '7-mobile-dialog', { fullPage: false });
   // "trial" checks that nothing covers the button, such as the toast, without booking.
   await page.getByRole('button', { name: 'Confirm booking' }).click({ trial: true, timeout: 2000 });
+  await page.keyboard.press('Escape');
+
+  // Cancel the booking, still on the phone.
+  await page.getByRole('link', { name: 'My Bookings' }).click();
+  const booking = page.getByRole('article', { name });
+  await expect(booking).toContainText('Confirmed');
+  await expectNoSidewaysScroll(page);
+  await snapshot(page, '8-mobile-bookings');
+  await booking.getByRole('button', { name: `Cancel booking for ${name}` }).click();
+  await snapshot(page, '9-mobile-cancel-dialog', { fullPage: false });
+  await page.getByRole('button', { name: 'Cancel tickets' }).click();
+  await expect(page.getByText(`Cancelled 2 tickets for ${name}`)).toBeVisible();
+  await expect(booking).toContainText('Cancelled');
+  await expect(booking.getByRole('button')).toHaveCount(0);
+
+  await page.setViewportSize(DESKTOP);
+  await snapshot(page, '10-bookings');
+
+  // The seats are back.
+  await page.getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(seats).toHaveText(`${before} seats left`);
 });
