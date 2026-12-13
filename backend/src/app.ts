@@ -10,8 +10,11 @@ import { notFoundHandler } from './middleware/not-found.js';
 import { createAuthModule } from './modules/auth/auth.module.js';
 import { createUserRepository } from './modules/auth/user.repository.js';
 import type { UserRepository } from './modules/auth/user.repository.js';
+import { createEventRepository } from './modules/events/event.repository.js';
+import { createEventsModule } from './modules/events/event.module.js';
 import { getPrisma } from './shared/database/prisma.js';
 import { createLogger } from './shared/logger/logger.js';
+import { systemClock } from './shared/utils/clock.js';
 
 /** Largest JSON body the API accepts. Event and booking payloads are tiny. */
 const JSON_BODY_LIMIT = '100kb';
@@ -55,6 +58,13 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     dependencies.userRepository ?? createUserRepository(getPrisma()),
   );
   app.use('/api/auth', auth.router);
+
+  const events = createEventsModule({
+    events: createEventRepository(getPrisma()),
+    clock: systemClock,
+    authenticate: auth.authenticate,
+  });
+  app.use('/api/events', events.router);
 
   // Order matters: unknown routes first, then the central error handler last.
   app.use(notFoundHandler);
