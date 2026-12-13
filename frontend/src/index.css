@@ -62,6 +62,11 @@
     }
   }
 
+  /* Hidden until a keyboard user tabs to it. */
+  .skip-link {
+    @apply bg-ink text-paper sr-only rounded-full px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30;
+  }
+
   .btn-primary {
     @apply bg-coral hover:bg-coral-dark disabled:bg-line disabled:text-muted inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 font-bold text-white transition-colors disabled:cursor-not-allowed;
   }
