@@ -79,7 +79,8 @@ model Booking {
   tickets         Int
   // Ticket price at the time of booking. A later price change never alters an old booking.
   unitPricePaise  Int           @map("unit_price_paise")
-  totalPricePaise Int           @map("total_price_paise")
+  // BigInt: price (up to 10,000,000) times tickets (up to 10,000) exceeds a 32-bit integer.
+  totalPricePaise BigInt        @map("total_price_paise")
   status          BookingStatus @default(CONFIRMED)
   bookedAt        DateTime      @default(now()) @map("booked_at") @db.Timestamptz(3)
   cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz(3)

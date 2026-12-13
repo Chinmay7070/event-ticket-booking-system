@@ -158,7 +158,7 @@ describe('Booking', () => {
     expect(booking.cancelledAt).toBeNull();
     expect(booking.tickets).toBe(2);
     expect(booking.unitPricePaise).toBe(50_000);
-    expect(booking.totalPricePaise).toBe(100_000);
+    expect(booking.totalPricePaise).toBe(100_000n);
   });
 
   it('can be marked CANCELLED with a cancellation time', async () => {
@@ -228,7 +228,7 @@ describe('Booking', () => {
 
     const stored = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(stored.unitPricePaise).toBe(50_000);
-    expect(stored.totalPricePaise).toBe(100_000);
+    expect(stored.totalPricePaise).toBe(100_000n);
   });
 
   it('rejects a booking for an event or user that does not exist', async () => {
