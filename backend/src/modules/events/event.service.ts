@@ -1,5 +1,7 @@
 import { AppError } from '../../shared/errors/app-error.js';
 import type { Clock } from '../../shared/utils/clock.js';
+import { toPageRequest, toPagination } from '../../shared/utils/pagination.js';
+import type { Pagination } from '../../shared/utils/pagination.js';
 import { eventAlreadyStarted, eventNotFound } from './event.errors.js';
 import { DuplicateEventCodeError, EventHasBookingsError } from './event.repository.js';
 import type { EventRecord, EventRepository } from './event.repository.js';
@@ -7,7 +9,7 @@ import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './ev
 
 export interface EventPage {
   events: EventRecord[];
-  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  pagination: Pagination;
 }
 
 export interface EventService {
@@ -56,12 +58,9 @@ export function createEventService({ events, clock }: EventServiceDependencies):
       const { events: found, total } = await events.search(
         // Set last, so no filter can ever widen the result to past events.
         { ...filters, startsAfter: clock.now() },
-        { skip: (page - 1) * pageSize, take: pageSize },
+        toPageRequest({ page, pageSize }),
       );
-      return {
-        events: found,
-        pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
-      };
+      return { events: found, pagination: toPagination({ page, pageSize }, total) };
     },
 
     async create(input) {

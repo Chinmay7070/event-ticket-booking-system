@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { isForeignKeyViolation, isUniqueViolation } from '../../shared/database/db-errors.js';
+import type { PageRequest } from '../../shared/utils/pagination.js';
 import type { CreateEventInput, EventCategory, UpdateEventInput } from './event.schemas.js';
 
 /** An event as the API returns it. Dates become ISO strings in the JSON response. */
@@ -26,11 +27,6 @@ export interface EventSearchCriteria {
   to?: Date | undefined;
   minPricePaise?: number | undefined;
   maxPricePaise?: number | undefined;
-}
-
-export interface PageRequest {
-  skip: number;
-  take: number;
 }
 
 /** What the events service needs from storage. Unit tests pass a fake. */
