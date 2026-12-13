@@ -1,0 +1,68 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  DuplicateEventCodeError,
+  type EventRecord,
+  type EventRepository,
+} from '../../../src/modules/events/event.repository.js';
+import type { CreateEventInput } from '../../../src/modules/events/event.schemas.js';
+import { createEventService } from '../../../src/modules/events/event.service.js';
+
+const NOW = new Date('2027-01-15T12:00:00.000Z');
+const fixedClock = { now: () => NOW };
+
+const input: CreateEventInput = {
+  code: 'ROCK-2027',
+  name: 'Rock Night',
+  venue: 'City Arena',
+  category: 'CONCERT',
+  startsAt: new Date('2027-03-01T14:00:00.000Z'),
+  ticketPricePaise: 150_000,
+  seatsAvailable: 200,
+};
+
+function setup() {
+  const events: EventRepository = {
+    create: vi.fn(async (event: CreateEventInput): Promise<EventRecord> => ({
+      ...event,
+      id: 'event-1',
+      createdAt: NOW,
+      updatedAt: NOW,
+    })),
+  };
+  return { events, service: createEventService({ events, clock: fixedClock }) };
+}
+
+describe('create', () => {
+  it('stores the event and returns it', async () => {
+    const { events, service } = setup();
+
+    const created = await service.create(input);
+
+    expect(events.create).toHaveBeenCalledWith(input);
+    expect(created).toEqual({ ...input, id: 'event-1', createdAt: NOW, updatedAt: NOW });
+  });
+
+  it.each([
+    ['in the past', new Date(NOW.getTime() - 1)],
+    ['exactly now', NOW],
+  ])('rejects a start time %s with a 400 on startsAt', async (_label, startsAt) => {
+    const { events, service } = setup();
+
+    await expect(service.create({ ...input, startsAt })).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      details: [{ path: 'startsAt', message: 'Start time must be in the future' }],
+    });
+    expect(events.create).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 EVENT_CODE_TAKEN when the repository reports a duplicate code', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.create).mockRejectedValueOnce(new DuplicateEventCodeError());
+
+    await expect(service.create(input)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EVENT_CODE_TAKEN',
+    });
+  });
+});
