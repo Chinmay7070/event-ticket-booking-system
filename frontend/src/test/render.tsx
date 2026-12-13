@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
+import { ToastProvider } from '../components/ToastProvider';
 import { AuthProvider } from '../features/auth/AuthProvider';
 
 /** Shows where the router is, so tests can assert on the URL. */
@@ -21,7 +22,9 @@ export function renderWithProviders(ui: ReactNode, { route = '/' } = {}) {
     ...render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[route]}>
-          <AuthProvider>{ui}</AuthProvider>
+          <AuthProvider>
+            <ToastProvider>{ui}</ToastProvider>
+          </AuthProvider>
           <LocationProbe />
         </MemoryRouter>
       </QueryClientProvider>,
