@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasNoNullCharacter } from '../../shared/utils/text.js';
 
 /** Mirrors the event_category enum in the database. */
 export const EVENT_CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE'] as const;
@@ -21,7 +22,8 @@ const textSchema = (label: string) =>
     .string({ error: `${label} is required` })
     .trim()
     .min(2, `${label} must be at least 2 characters`)
-    .max(120, `${label} must be at most 120 characters`);
+    .max(120, `${label} must be at most 120 characters`)
+    .refine(hasNoNullCharacter, `${label} contains an invalid character`);
 
 const categorySchema = z
   .string({ error: 'Category is required' })
@@ -90,7 +92,11 @@ const paginationFields = {
   pageSize: queryNumber('Page size', 1, MAX_PAGE_SIZE).default(20),
 };
 
-const filterText = z.string().trim().max(120, 'Filter text is at most 120 characters');
+const filterText = z
+  .string()
+  .trim()
+  .max(120, 'Filter text is at most 120 characters')
+  .refine(hasNoNullCharacter, 'Filter text contains an invalid character');
 
 const priceFilter = queryNumber('Price in paise', 0, MAX_TICKET_PRICE_PAISE);
 

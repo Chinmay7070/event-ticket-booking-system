@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasNoNullCharacter } from '../../shared/utils/text.js';
 
 const MIN_PASSWORD_LENGTH = 8;
 /** bcrypt only reads the first 72 bytes, so anything longer would be silently ignored. */
@@ -31,7 +32,8 @@ export const registerSchema = z.object({
     .string({ error: 'Name is required' })
     .trim()
     .min(2, 'Name must be at least 2 characters')
-    .max(80, 'Name must be at most 80 characters'),
+    .max(80, 'Name must be at most 80 characters')
+    .refine(hasNoNullCharacter, 'Name contains an invalid character'),
   email: emailSchema,
   password: passwordBase
     .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
