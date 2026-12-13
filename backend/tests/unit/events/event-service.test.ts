@@ -116,7 +116,8 @@ describe('update', () => {
 
     const updated = await service.update('event-1', { ticketPricePaise: 99 });
 
-    expect(events.update).toHaveBeenCalledWith('event-1', { ticketPricePaise: 99 });
+    // NOW is the condition: only an event that has not started may change.
+    expect(events.update).toHaveBeenCalledWith('event-1', { ticketPricePaise: 99 }, NOW);
     expect(updated.ticketPricePaise).toBe(99);
   });
 
@@ -129,9 +130,20 @@ describe('update', () => {
     expect(events.update).not.toHaveBeenCalled();
   });
 
+  it('answers 409 EVENT_ALREADY_STARTED for an event that has started', async () => {
+    const { events, service } = setup();
+    vi.mocked(events.update).mockResolvedValueOnce(null);
+
+    await expect(service.update('event-1', { name: 'New' })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EVENT_ALREADY_STARTED',
+    });
+  });
+
   it('answers 404 EVENT_NOT_FOUND for an unknown id', async () => {
     const { events, service } = setup();
     vi.mocked(events.update).mockResolvedValueOnce(null);
+    vi.mocked(events.exists).mockResolvedValueOnce(false);
 
     await expect(service.update('missing', { name: 'New' })).rejects.toMatchObject({
       statusCode: 404,

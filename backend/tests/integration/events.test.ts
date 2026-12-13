@@ -138,6 +138,16 @@ describe('PUT /api/events/:id', () => {
     expect(response.body.error.code).toBe('EVENT_CODE_TAKEN');
   });
 
+  it('answers 409 EVENT_ALREADY_STARTED and will not reopen a finished event', async () => {
+    const event = await createEvent(prisma, { startsAt: new Date(Date.now() - 60_000) });
+
+    const response = await update(event.id, { startsAt: daysFromNow(10) });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_ALREADY_STARTED');
+    await expect(prisma.event.findUnique({ where: { id: event.id } })).resolves.toEqual(event);
+  });
+
   it('answers 404 for an unknown id', async () => {
     const response = await update(UNKNOWN_ID, { name: 'Renamed' });
 
