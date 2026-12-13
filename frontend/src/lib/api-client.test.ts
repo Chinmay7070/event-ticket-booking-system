@@ -71,6 +71,26 @@ describe('API client', () => {
     expect(received).toEqual({ tickets: 2 });
   });
 
+  it('puts a JSON body', async () => {
+    let received: unknown;
+    server.use(
+      http.put(`${API}/api/thing`, async ({ request }) => {
+        received = await request.json();
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+
+    await buildClient().client.put('/api/thing', { name: 'New' });
+
+    expect(received).toEqual({ name: 'New' });
+  });
+
+  it('accepts the empty answer to a delete', async () => {
+    server.use(http.delete(`${API}/api/thing`, () => new HttpResponse(null, { status: 204 })));
+
+    await expect(buildClient().client.delete('/api/thing')).resolves.toBeUndefined();
+  });
+
   it('turns the error body into an ApiError', async () => {
     const details = [{ path: 'email', message: 'Enter a valid email address' }];
     server.use(
