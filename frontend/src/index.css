@@ -32,6 +32,36 @@
 }
 
 @layer components {
+  /*
+   * A ticket stub. The notches are two paper-coloured circles cut into the
+   * sides where the dashed perforation separates the body from the stub.
+   */
+  .ticket {
+    @apply border-line flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm;
+  }
+
+  .ticket-body {
+    @apply relative flex-1 px-5 pt-6 pb-5;
+  }
+
+  .ticket-stub {
+    @apply relative flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-stone-300 px-5 py-4;
+
+    &::before,
+    &::after {
+      content: '';
+      @apply bg-paper border-line absolute -top-[13px] size-6 rounded-full border;
+    }
+
+    &::before {
+      @apply -left-[13px];
+    }
+
+    &::after {
+      @apply -right-[13px];
+    }
+  }
+
   .btn-primary {
     @apply bg-coral hover:bg-coral-dark disabled:bg-line disabled:text-muted inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 font-bold text-white transition-colors disabled:cursor-not-allowed;
   }
